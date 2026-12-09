@@ -43,4 +43,21 @@ class GradePolicyTest extends TestCase
         $this->assertFalse(Gate::forUser($otherTeacher)->allows('update', $grade));
         $this->assertFalse(Gate::forUser($otherStudent)->allows('view', $grade));
     }
+
+    public function test_archived_items_and_courses_are_readable_but_cannot_be_graded(): void
+    {
+        $grade = Grade::factory()->create();
+        $item = $grade->gradeItem;
+        $owner = $item->course->teacher;
+        $item->update(['archived_at' => now()]);
+
+        $this->assertTrue(Gate::forUser($owner)->allows('view', $grade));
+        $this->assertFalse(Gate::forUser($owner)->allows('create', [Grade::class, $item]));
+        $this->assertFalse(Gate::forUser($owner)->allows('update', $grade));
+        $item->update(['archived_at' => null]);
+        $item->course->update(['archived_at' => now()]);
+        $this->assertFalse(Gate::forUser($owner)->allows('create', [Grade::class, $item]));
+        $this->assertFalse(Gate::forUser($owner)->allows('update', $grade));
+        $this->assertTrue(Gate::forUser($grade->student)->allows('view', $grade));
+    }
 }

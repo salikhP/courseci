@@ -1,4 +1,4 @@
-FROM php:8.5-cli-bookworm
+FROM php:8.5-cli-bookworm AS api
 
 ENV COMPOSER_ALLOW_SUPERUSER=1
 
@@ -38,3 +38,9 @@ EXPOSE 8000
 
 ENTRYPOINT ["courseci-entrypoint"]
 CMD ["sh", "-c", "cd public && exec php -S 0.0.0.0:8000 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php"]
+
+FROM docker:29.8.2-cli@sha256:35cfcf893c20f2931f4909151b5407aaaeab711277de7ce8b8f521f095d54c32 AS docker-cli
+FROM api AS grading-worker
+COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
+ENV GRADING_ENABLED=true
+CMD ["php", "artisan", "queue:work", "database", "--queue=grading", "--sleep=1", "--tries=1", "--timeout=150", "--no-interaction"]

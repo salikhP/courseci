@@ -8,6 +8,16 @@ use App\Models\User;
 
 class CoursePolicy
 {
+    public function viewGradebook(User $user, Course $course): bool
+    {
+        return $user->role === UserRole::Teacher && $course->teacher_id === $user->id;
+    }
+
+    public function viewProgress(User $user, Course $course): bool
+    {
+        return $user->role === UserRole::Student && $this->view($user, $course);
+    }
+
     /**
      * Determine whether the user can view any models.
      */

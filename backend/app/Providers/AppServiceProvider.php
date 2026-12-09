@@ -3,12 +3,14 @@
 namespace App\Providers;
 
 use Dedoc\Scramble\Scramble;
+use Dedoc\Scramble\Support\Generator\Header;
 use Dedoc\Scramble\Support\Generator\OpenApi;
 use Dedoc\Scramble\Support\Generator\Parameter;
 use Dedoc\Scramble\Support\Generator\Response as OpenApiResponse;
 use Dedoc\Scramble\Support\Generator\Schema;
 use Dedoc\Scramble\Support\Generator\SecurityRequirement;
 use Dedoc\Scramble\Support\Generator\SecurityScheme;
+use Dedoc\Scramble\Support\Generator\Types\IntegerType;
 use Dedoc\Scramble\Support\Generator\Types\ObjectType;
 use Dedoc\Scramble\Support\Generator\Types\StringType;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -40,6 +42,11 @@ class AppServiceProvider extends ServiceProvider
 
             return Limit::perMinute(5)->by(Str::transliterate($email.'|'.$request->ip()));
         });
+
+        RateLimiter::for('submissions', fn (Request $request): array => [
+            Limit::perMinute(10)->by('submission-minute:'.$request->user()->id),
+            Limit::perHour(60)->by('submission-hour:'.$request->user()->id),
+        ]);
 
         $this->configureOpenApi();
     }
@@ -95,7 +102,18 @@ class AppServiceProvider extends ServiceProvider
                 'v1.courses.assignments.destroy' => ['Archive an assignment', 'Archives an assignment in an active owned course without deleting submissions, grades, or journal history. Repeated requests preserve the original archive timestamp.'],
                 'v1.courses.assignments.submissions.index' => ['List assignment submissions', 'The course owner sees every student attempt; students see only their own. Students retain access to their own history after enrollment removal. Optional status filter accepts queued, running, passed, failed, timed_out, or system_error.'],
                 'v1.courses.assignments.submissions.show' => ['Get submission and grading feedback', 'Available only to the submitting student and the course owner. Includes the latest grading result, grading-run history, and a grade when one references this attempt. Internal runner metadata is omitted.'],
-                'v1.courses.assignments.submissions.store' => ['Submit a repository', 'An enrolled student submits an HTTPS GitHub, GitLab, or Bitbucket owner/repository URL during the assignment window. Requires an Idempotency-Key UUID header: a new key creates an attempt (201), a retry with the same key and canonical URL returns the original (200), and a conflicting URL returns 409. Saves the attempt, initial grading run, and database job atomically. Repository visibility and existence are verified by the Phase 8 runner, not this endpoint.'],
+                'v1.courses.assignments.submissions.store' => ['Submit a repository', 'An enrolled student submits an HTTPS GitHub, GitLab, or Bitbucket owner/repository URL during the assignment window. Requires an Idempotency-Key UUID header: a new key creates an attempt (201), a retry with the same key and canonical URL returns the original (200), and a conflicting URL returns 409. Saves the attempt, initial grading run, and database job atomically. The isolated worker verifies the public repository and runs Go build, vet, and test without network access. A root go.mod and standard-library or vendored dependencies are required. Results are technical feedback; no automatic teacher grade is assigned.'],
+                'v1.courses.grade-items.index' => ['List journal grade items', 'Lists programming assignments and manual journal items for the course owner or an enrolled student. Paginated; status accepts active (default), archived, or all.'],
+                'v1.courses.grade-items.show' => ['Get a journal grade item', 'Returns a course-scoped journal item, including archived items, to the owner or an enrolled student. assignment_id is null for manual items.'],
+                'v1.courses.grade-items.store' => ['Create a manual journal item', 'The owner of an active course creates a manual exam or other journal item. Maximum score is positive, at most 999999.99, with at most two decimal places. Programming items are created through the assignment API.'],
+                'v1.courses.grade-items.update' => ['Update a manual journal item', 'Partially updates an active manual item in an active owned course. Maximum score is locked after any grade exists. Programming items must use the assignment API (422).'],
+                'v1.courses.grade-items.destroy' => ['Archive a manual journal item', 'Idempotently archives a manual item in an active owned course, preserving its grades. Programming items must use the assignment API (422).'],
+                'v1.courses.grade-items.grades.store' => ['Assign a final grade', 'The course owner grades a currently enrolled student on an active item in an active course. Score must be between zero and max_score with at most two decimals. Programming grades require a finished submission for this student and assignment, including failed, timed_out, or system_error results; queued/running submissions are rejected. Manual items cannot reference submissions. One final grade per item/student; duplicates return 422. Grader and grading time are assigned by the server.'],
+                'v1.courses.grade-items.grades.show' => ['Get a final grade', 'Only the course owner and graded student may view the course/item-scoped grade. The student retains access to this grade after enrollment removal or archiving.'],
+                'v1.courses.grade-items.grades.update' => ['Adjust a final grade', 'The owner updates score, feedback, or the selected finished attempt for a currently enrolled student on an active item/course. Omitted fields are preserved; feedback can be cleared. Student and grade-item identity cannot change. The server refreshes the current grader and grading timestamp. Existing final grades survive later submissions until explicitly adjusted.'],
+                'v1.courses.gradebook.index' => ['Get the course gradebook', 'Owner-only gradebook, paginated by currently enrolled students ordered by name then ID. Each row includes manual/programming items, final grades, latest technical status, and semester progress. Archived items remain visible in history and are excluded from progress.'],
+                'v1.courses.gradebook.show' => ['Get one enrolled student gradebook', 'Owner-only gradebook for one student currently enrolled in this course. A student outside the course returns 404.'],
+                'v1.courses.progress.show' => ['Get my grades and semester progress', 'Enrolled students receive only their own course grades and progress. Earned score sums active-item final grades; graded_max_score sums maxima of graded active items; total_max_score sums all active item maxima. average_percent is earned/graded maximum times 100, or null before any grade. semester_percent is earned/total maximum times 100, or zero for an empty course. Percentages round to two decimals. Missing, pending, failed and ungraded work never creates an automatic grade. States are graded, archived, ungraded, grading, awaiting_review, upcoming, missing, due_soon (48 hours), or open. technical_status reports the latest attempt separately. is_late compares the latest submission time to the current deadline and applies no automatic penalty. New late submissions remain rejected by the submission API.'],
             ];
 
             foreach ($openApi->paths as $path) {
@@ -144,6 +162,13 @@ class AppServiceProvider extends ServiceProvider
 
                         $operation->addResponse(OpenApiResponse::make(409)
                             ->setDescription('Idempotency key already used for a different repository URL.')
+                            ->setContent('application/json', Schema::fromType((new ObjectType)
+                                ->addProperty('message', new StringType)->setRequired(['message']))));
+
+                        $operation->description($operation->description.' Submission POSTs, including idempotent retries and invalid bodies, are limited to 10 per minute and 60 per hour per authenticated student across assignments. A 429 response includes Retry-After; wait that many seconds and reuse the original idempotency key.');
+                        $operation->addResponse(OpenApiResponse::make(429)
+                            ->setDescription('Submission rate limit exceeded. Retry-After gives the number of seconds to wait; retry the same intended attempt with its original Idempotency-Key.')
+                            ->addHeader('Retry-After', new Header(description: 'Seconds before retrying.', required: true, schema: Schema::fromType(new IntegerType)))
                             ->setContent('application/json', Schema::fromType((new ObjectType)
                                 ->addProperty('message', new StringType)->setRequired(['message']))));
                     }

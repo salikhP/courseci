@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
@@ -63,7 +64,13 @@ class CourseController extends Controller
 
     public function update(UpdateCourseRequest $request, Course $course): CourseResource
     {
-        $course->update($request->safe()->only(['title', 'description']));
+        $course = DB::transaction(function () use ($request, $course): Course {
+            $course = Course::query()->whereKey($course->id)->lockForUpdate()->firstOrFail();
+            Gate::authorize('update', $course);
+            $course->update($request->safe()->only(['title', 'description']));
+
+            return $course;
+        });
 
         return new CourseResource($course->load('teacher'));
     }
@@ -72,9 +79,14 @@ class CourseController extends Controller
     {
         Gate::authorize('delete', $course);
 
-        if ($course->archived_at === null) {
-            $course->update(['archived_at' => now()]);
-        }
+        DB::transaction(function () use ($course): void {
+            $course = Course::query()->whereKey($course->id)->lockForUpdate()->firstOrFail();
+            Gate::authorize('delete', $course);
+
+            if ($course->archived_at === null) {
+                $course->update(['archived_at' => now()]);
+            }
+        });
 
         return response()->noContent();
     }

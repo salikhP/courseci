@@ -36,7 +36,9 @@ class GradePolicy
     public function create(User $user, GradeItem $gradeItem): bool
     {
         return $user->role === UserRole::Teacher
-            && $gradeItem->course->teacher_id === $user->id;
+            && $gradeItem->course->teacher_id === $user->id
+            && $gradeItem->course->archived_at === null
+            && $gradeItem->archived_at === null;
     }
 
     /**
@@ -44,8 +46,7 @@ class GradePolicy
      */
     public function update(User $user, Grade $grade): bool
     {
-        return $user->role === UserRole::Teacher
-            && $grade->gradeItem->course->teacher_id === $user->id;
+        return $this->create($user, $grade->gradeItem);
     }
 
     /**

@@ -525,14 +525,14 @@
                             }
                         }
                     },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
@@ -1289,6 +1289,1009 @@
                 ]
             }
         },
+        "/api/v1/courses/{course}/grade-items/{gradeItem}/grades": {
+            "post": {
+                "operationId": "v1.courses.grade-items.grades.store",
+                "description": "The course owner grades a currently enrolled student on an active item in an active course. Score must be between zero and max_score with at most two decimals. Programming grades require a finished submission for this student and assignment, including failed, timed_out, or system_error results; queued/running submissions are rejected. Manual items cannot reference submissions. One final grade per item/student; duplicates return 422. Grader and grading time are assigned by the server.",
+                "summary": "Assign a final grade",
+                "tags": [
+                    "Grade"
+                ],
+                "parameters": [
+                    {
+                        "name": "course",
+                        "in": "path",
+                        "required": true,
+                        "description": "The course ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "gradeItem",
+                        "in": "path",
+                        "required": true,
+                        "description": "The grade item ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreGradeRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`GradeResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/GradeResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerToken": []
+                    },
+                    {
+                        "sessionCookie": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/courses/{course}/grade-items/{gradeItem}/grades/{grade}": {
+            "get": {
+                "operationId": "v1.courses.grade-items.grades.show",
+                "description": "Only the course owner and graded student may view the course/item-scoped grade. The student retains access to this grade after enrollment removal or archiving.",
+                "summary": "Get a final grade",
+                "tags": [
+                    "Grade"
+                ],
+                "parameters": [
+                    {
+                        "name": "course",
+                        "in": "path",
+                        "required": true,
+                        "description": "The course ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "gradeItem",
+                        "in": "path",
+                        "required": true,
+                        "description": "The grade item ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "grade",
+                        "in": "path",
+                        "required": true,
+                        "description": "The grade ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`GradeResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/GradeResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerToken": []
+                    },
+                    {
+                        "sessionCookie": []
+                    }
+                ]
+            },
+            "patch": {
+                "operationId": "v1.courses.grade-items.grades.update",
+                "description": "The owner updates score, feedback, or the selected finished attempt for a currently enrolled student on an active item/course. Omitted fields are preserved; feedback can be cleared. Student and grade-item identity cannot change. The server refreshes the current grader and grading timestamp. Existing final grades survive later submissions until explicitly adjusted.",
+                "summary": "Adjust a final grade",
+                "tags": [
+                    "Grade"
+                ],
+                "parameters": [
+                    {
+                        "name": "course",
+                        "in": "path",
+                        "required": true,
+                        "description": "The course ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "gradeItem",
+                        "in": "path",
+                        "required": true,
+                        "description": "The grade item ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "grade",
+                        "in": "path",
+                        "required": true,
+                        "description": "The grade ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateGradeRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`GradeResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/GradeResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerToken": []
+                    },
+                    {
+                        "sessionCookie": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/courses/{course}/grade-items": {
+            "get": {
+                "operationId": "v1.courses.grade-items.index",
+                "description": "Lists programming assignments and manual journal items for the course owner or an enrolled student. Paginated; status accepts active (default), archived, or all.",
+                "summary": "List journal grade items",
+                "tags": [
+                    "GradeItem"
+                ],
+                "parameters": [
+                    {
+                        "name": "course",
+                        "in": "path",
+                        "required": true,
+                        "description": "The course ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "active",
+                                "archived",
+                                "all"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `GradeItemResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/GradeItemResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerToken": []
+                    },
+                    {
+                        "sessionCookie": []
+                    }
+                ]
+            },
+            "post": {
+                "operationId": "v1.courses.grade-items.store",
+                "description": "The owner of an active course creates a manual exam or other journal item. Maximum score is positive, at most 999999.99, with at most two decimal places. Programming items are created through the assignment API.",
+                "summary": "Create a manual journal item",
+                "tags": [
+                    "GradeItem"
+                ],
+                "parameters": [
+                    {
+                        "name": "course",
+                        "in": "path",
+                        "required": true,
+                        "description": "The course ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreGradeItemRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`GradeItemResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/GradeItemResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerToken": []
+                    },
+                    {
+                        "sessionCookie": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/courses/{course}/grade-items/{gradeItem}": {
+            "get": {
+                "operationId": "v1.courses.grade-items.show",
+                "description": "Returns a course-scoped journal item, including archived items, to the owner or an enrolled student. assignment_id is null for manual items.",
+                "summary": "Get a journal grade item",
+                "tags": [
+                    "GradeItem"
+                ],
+                "parameters": [
+                    {
+                        "name": "course",
+                        "in": "path",
+                        "required": true,
+                        "description": "The course ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "gradeItem",
+                        "in": "path",
+                        "required": true,
+                        "description": "The grade item ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`GradeItemResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/GradeItemResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerToken": []
+                    },
+                    {
+                        "sessionCookie": []
+                    }
+                ]
+            },
+            "delete": {
+                "operationId": "v1.courses.grade-items.destroy",
+                "description": "Idempotently archives a manual item in an active owned course, preserving its grades. Programming items must use the assignment API (422).",
+                "summary": "Archive a manual journal item",
+                "tags": [
+                    "GradeItem"
+                ],
+                "parameters": [
+                    {
+                        "name": "course",
+                        "in": "path",
+                        "required": true,
+                        "description": "The course ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "gradeItem",
+                        "in": "path",
+                        "required": true,
+                        "description": "The grade item ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerToken": []
+                    },
+                    {
+                        "sessionCookie": []
+                    }
+                ]
+            },
+            "patch": {
+                "operationId": "v1.courses.grade-items.update",
+                "description": "Partially updates an active manual item in an active owned course. Maximum score is locked after any grade exists. Programming items must use the assignment API (422).",
+                "summary": "Update a manual journal item",
+                "tags": [
+                    "GradeItem"
+                ],
+                "parameters": [
+                    {
+                        "name": "course",
+                        "in": "path",
+                        "required": true,
+                        "description": "The course ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "gradeItem",
+                        "in": "path",
+                        "required": true,
+                        "description": "The grade item ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateGradeItemRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`GradeItemResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/GradeItemResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerToken": []
+                    },
+                    {
+                        "sessionCookie": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/courses/{course}/gradebook": {
+            "get": {
+                "operationId": "v1.courses.gradebook.index",
+                "description": "Owner-only gradebook, paginated by currently enrolled students ordered by name then ID. Each row includes manual/programming items, final grades, latest technical status, and semester progress. Archived items remain visible in history and are excluded from progress.",
+                "summary": "Get the course gradebook",
+                "tags": [
+                    "Gradebook"
+                ],
+                "parameters": [
+                    {
+                        "name": "course",
+                        "in": "path",
+                        "required": true,
+                        "description": "The course ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `GradebookStudentResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/GradebookStudentResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerToken": []
+                    },
+                    {
+                        "sessionCookie": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/courses/{course}/gradebook/{student}": {
+            "get": {
+                "operationId": "v1.courses.gradebook.show",
+                "description": "Owner-only gradebook for one student currently enrolled in this course. A student outside the course returns 404.",
+                "summary": "Get one enrolled student gradebook",
+                "tags": [
+                    "Gradebook"
+                ],
+                "parameters": [
+                    {
+                        "name": "course",
+                        "in": "path",
+                        "required": true,
+                        "description": "The course ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "student",
+                        "in": "path",
+                        "required": true,
+                        "description": "The student ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`GradebookStudentResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/GradebookStudentResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerToken": []
+                    },
+                    {
+                        "sessionCookie": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/courses/{course}/progress": {
+            "get": {
+                "operationId": "v1.courses.progress.show",
+                "description": "Enrolled students receive only their own course grades and progress. Earned score sums active-item final grades; graded_max_score sums maxima of graded active items; total_max_score sums all active item maxima. average_percent is earned/graded maximum times 100, or null before any grade. semester_percent is earned/total maximum times 100, or zero for an empty course. Percentages round to two decimals. Missing, pending, failed and ungraded work never creates an automatic grade. States are graded, archived, ungraded, grading, awaiting_review, upcoming, missing, due_soon (48 hours), or open. technical_status reports the latest attempt separately. is_late compares the latest submission time to the current deadline and applies no automatic penalty. New late submissions remain rejected by the submission API.",
+                "summary": "Get my grades and semester progress",
+                "tags": [
+                    "Gradebook"
+                ],
+                "parameters": [
+                    {
+                        "name": "course",
+                        "in": "path",
+                        "required": true,
+                        "description": "The course ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`GradebookStudentResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/GradebookStudentResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerToken": []
+                    },
+                    {
+                        "sessionCookie": []
+                    }
+                ]
+            }
+        },
         "/api/v1/auth/register": {
             "post": {
                 "operationId": "v1.auth.register",
@@ -1631,7 +2634,7 @@
             },
             "post": {
                 "operationId": "v1.courses.assignments.submissions.store",
-                "description": "An enrolled student submits an HTTPS GitHub, GitLab, or Bitbucket owner/repository URL during the assignment window. Requires an Idempotency-Key UUID header: a new key creates an attempt (201), a retry with the same key and canonical URL returns the original (200), and a conflicting URL returns 409. Saves the attempt, initial grading run, and database job atomically. Repository visibility and existence are verified by the Phase 8 runner, not this endpoint.",
+                "description": "An enrolled student submits an HTTPS GitHub, GitLab, or Bitbucket owner/repository URL during the assignment window. Requires an Idempotency-Key UUID header: a new key creates an attempt (201), a retry with the same key and canonical URL returns the original (200), and a conflicting URL returns 409. Saves the attempt, initial grading run, and database job atomically. The isolated worker verifies the public repository and runs Go build, vet, and test without network access. A root go.mod and standard-library or vendored dependencies are required. Results are technical feedback; no automatic teacher grade is assigned. Submission POSTs, including idempotent retries and invalid bodies, are limited to 10 per minute and 60 per hour per authenticated student across assignments. A 429 response includes Retry-After; wait that many seconds and reuse the original idempotency key.",
                 "summary": "Submit a repository",
                 "tags": [
                     "Submission"
@@ -1723,6 +2726,33 @@
                                     "required": [
                                         "message"
                                     ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Submission rate limit exceeded. Retry-After gives the number of seconds to wait; retry the same intended attempt with its original Idempotency-Key.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Retry-After": {
+                                "description": "Seconds before retrying.",
+                                "required": true,
+                                "schema": {
+                                    "type": "integer"
                                 }
                             }
                         }
@@ -2108,6 +3138,65 @@
                 ],
                 "title": "EnrollmentResource"
             },
+            "GradeItemResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "course_id": {
+                        "type": "integer"
+                    },
+                    "assignment_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "max_score": {
+                        "type": "string"
+                    },
+                    "archived_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "created_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "updated_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "course_id",
+                    "assignment_id",
+                    "title",
+                    "description",
+                    "max_score",
+                    "archived_at",
+                    "created_at",
+                    "updated_at"
+                ],
+                "title": "GradeItemResource"
+            },
             "GradeResource": {
                 "type": "object",
                 "properties": {
@@ -2115,6 +3204,9 @@
                         "type": "integer"
                     },
                     "grade_item_id": {
+                        "type": "integer"
+                    },
+                    "student_id": {
                         "type": "integer"
                     },
                     "submission_id": {
@@ -2145,6 +3237,7 @@
                 "required": [
                     "id",
                     "grade_item_id",
+                    "student_id",
                     "submission_id",
                     "score",
                     "feedback",
@@ -2152,6 +3245,105 @@
                     "graded_at"
                 ],
                 "title": "GradeResource"
+            },
+            "GradebookStudentResource": {
+                "type": "object",
+                "properties": {
+                    "student": {
+                        "$ref": "#/components/schemas/StudentSummaryResource"
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "grade_item": {
+                                    "$ref": "#/components/schemas/GradeItemResource"
+                                },
+                                "grade": {
+                                    "anyOf": [
+                                        {
+                                            "$ref": "#/components/schemas/GradeResource"
+                                        },
+                                        {
+                                            "type": "null"
+                                        }
+                                    ]
+                                },
+                                "state": {
+                                    "type": "string"
+                                },
+                                "latest_submission_id": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ]
+                                },
+                                "technical_status": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "is_late": {
+                                    "type": "boolean"
+                                }
+                            },
+                            "required": [
+                                "grade_item",
+                                "grade",
+                                "state",
+                                "latest_submission_id",
+                                "technical_status",
+                                "is_late"
+                            ]
+                        }
+                    },
+                    "progress": {
+                        "type": "object",
+                        "properties": {
+                            "earned_score": {
+                                "type": "string"
+                            },
+                            "graded_max_score": {
+                                "type": "string"
+                            },
+                            "total_max_score": {
+                                "type": "string"
+                            },
+                            "graded_count": {
+                                "type": "integer"
+                            },
+                            "total_count": {
+                                "type": "integer"
+                            },
+                            "average_percent": {
+                                "type": [
+                                    "number",
+                                    "null"
+                                ]
+                            },
+                            "semester_percent": {
+                                "type": "number"
+                            }
+                        },
+                        "required": [
+                            "earned_score",
+                            "graded_max_score",
+                            "total_max_score",
+                            "graded_count",
+                            "total_count",
+                            "average_percent",
+                            "semester_percent"
+                        ]
+                    }
+                },
+                "required": [
+                    "student",
+                    "items",
+                    "progress"
+                ],
+                "title": "GradebookStudentResource"
             },
             "GradingRunResource": {
                 "type": "object",
@@ -2377,6 +3569,68 @@
                 ],
                 "title": "StoreEnrollmentRequest"
             },
+            "StoreGradeItemRequest": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string",
+                        "maxLength": 255
+                    },
+                    "description": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 10000
+                    },
+                    "max_score": {
+                        "type": "number",
+                        "minimum": 0.01,
+                        "maximum": 999999.99
+                    },
+                    "assignment_id": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "title",
+                    "max_score"
+                ],
+                "title": "StoreGradeItemRequest"
+            },
+            "StoreGradeRequest": {
+                "type": "object",
+                "properties": {
+                    "student_id": {
+                        "type": "integer",
+                        "minimum": 1
+                    },
+                    "submission_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "minimum": 1
+                    },
+                    "score": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 999999.99
+                    },
+                    "feedback": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 10000
+                    }
+                },
+                "required": [
+                    "student_id",
+                    "score"
+                ],
+                "title": "StoreGradeRequest"
+            },
             "StoreSubmissionRequest": {
                 "type": "object",
                 "properties": {
@@ -2593,6 +3847,59 @@
                 },
                 "title": "UpdateCourseRequest"
             },
+            "UpdateGradeItemRequest": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string",
+                        "maxLength": 255
+                    },
+                    "description": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 10000
+                    },
+                    "max_score": {
+                        "type": "number",
+                        "minimum": 0.01,
+                        "maximum": 999999.99
+                    },
+                    "assignment_id": {
+                        "type": "string"
+                    }
+                },
+                "title": "UpdateGradeItemRequest"
+            },
+            "UpdateGradeRequest": {
+                "type": "object",
+                "properties": {
+                    "student_id": {
+                        "type": "string"
+                    },
+                    "submission_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "minimum": 1
+                    },
+                    "score": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 999999.99
+                    },
+                    "feedback": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 10000
+                    }
+                },
+                "title": "UpdateGradeRequest"
+            },
             "UserResource": {
                 "type": "object",
                 "properties": {
@@ -2682,8 +3989,8 @@
                     }
                 }
             },
-            "ModelNotFoundException": {
-                "description": "Not found",
+            "AuthorizationException": {
+                "description": "Authorization error",
                 "content": {
                     "application/json": {
                         "schema": {
@@ -2701,8 +4008,8 @@
                     }
                 }
             },
-            "AuthorizationException": {
-                "description": "Authorization error",
+            "ModelNotFoundException": {
+                "description": "Not found",
                 "content": {
                     "application/json": {
                         "schema": {

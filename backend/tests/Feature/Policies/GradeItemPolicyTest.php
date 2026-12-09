@@ -38,4 +38,21 @@ class GradeItemPolicyTest extends TestCase
         $this->assertFalse(Gate::forUser($otherTeacher)->allows('delete', $gradeItem));
         $this->assertFalse(Gate::forUser($otherStudent)->allows('view', $gradeItem));
     }
+
+    public function test_archive_restricts_writes_but_preserves_owner_and_student_read_access(): void
+    {
+        $item = GradeItem::factory()->create(['archived_at' => now()]);
+        $owner = $item->course->teacher;
+        $student = User::factory()->student()->create();
+        Enrollment::factory()->for($item->course)->for($student, 'student')->create();
+
+        $this->assertTrue(Gate::forUser($owner)->allows('view', $item));
+        $this->assertTrue(Gate::forUser($student)->allows('view', $item));
+        $this->assertFalse(Gate::forUser($owner)->allows('update', $item));
+        $this->assertTrue(Gate::forUser($owner)->allows('delete', $item));
+        $item->course->update(['archived_at' => now()]);
+        $this->assertFalse(Gate::forUser($owner)->allows('create', [GradeItem::class, $item->course]));
+        $this->assertFalse(Gate::forUser($owner)->allows('delete', $item));
+        $this->assertTrue(Gate::forUser($owner)->allows('view', $item));
+    }
 }

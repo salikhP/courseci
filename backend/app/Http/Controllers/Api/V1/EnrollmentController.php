@@ -11,6 +11,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
@@ -33,10 +34,15 @@ class EnrollmentController extends Controller
     public function store(StoreEnrollmentRequest $request, Course $course): JsonResponse
     {
         try {
-            $enrollment = $course->enrollments()->create([
-                'student_id' => $request->student()->id,
-                'enrolled_at' => now(),
-            ]);
+            $enrollment = DB::transaction(function () use ($request, $course): Enrollment {
+                $course = Course::query()->whereKey($course->id)->lockForUpdate()->firstOrFail();
+                Gate::authorize('create', [Enrollment::class, $course]);
+
+                return $course->enrollments()->create([
+                    'student_id' => $request->student()->id,
+                    'enrolled_at' => now(),
+                ]);
+            });
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages([
                 'email' => 'This student is already enrolled in the course.',
@@ -52,7 +58,13 @@ class EnrollmentController extends Controller
     {
         Gate::authorize('delete', $enrollment);
 
-        $enrollment->delete();
+        DB::transaction(function () use ($course, $enrollment): void {
+            $course = Course::query()->whereKey($course->id)->lockForUpdate()->firstOrFail();
+            $enrollment = $course->enrollments()->whereKey($enrollment->id)->lockForUpdate()->firstOrFail();
+            $enrollment->setRelation('course', $course);
+            Gate::authorize('delete', $enrollment);
+            $enrollment->delete();
+        });
 
         return response()->noContent();
     }

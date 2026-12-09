@@ -30,7 +30,7 @@ class GradeItemPolicy
      */
     public function create(User $user, Course $course): bool
     {
-        return $this->managesCourse($user, $course);
+        return $this->managesCourse($user, $course) && $course->archived_at === null;
     }
 
     /**
@@ -38,7 +38,7 @@ class GradeItemPolicy
      */
     public function update(User $user, GradeItem $gradeItem): bool
     {
-        return $this->managesCourse($user, $gradeItem->course);
+        return $this->create($user, $gradeItem->course) && $gradeItem->archived_at === null;
     }
 
     /**
@@ -46,7 +46,7 @@ class GradeItemPolicy
      */
     public function delete(User $user, GradeItem $gradeItem): bool
     {
-        return $this->update($user, $gradeItem);
+        return $this->create($user, $gradeItem->course);
     }
 
     /**

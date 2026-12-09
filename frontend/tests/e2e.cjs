@@ -1,0 +1,177 @@
+const { chromium } = require('playwright')
+const assert = require('node:assert/strict')
+const fs = require('node:fs/promises')
+
+const base = process.env.E2E_BASE_URL || 'http://frontend:5173'
+const artifacts = process.env.E2E_ARTIFACTS || '/artifacts'
+const name = `Frontend studio ${Date.now()}`
+const email = `frontend-${Date.now()}@example.test`
+const failures = []
+let checks = 0
+let coursePath = ''
+async function check(label, action) { await action(); checks++; console.log(`PASS ${label}`) }
+async function visible(locator, timeout = 15000) { await locator.waitFor({ state: 'visible', timeout }) }
+async function screenshot(page, file) { await page.screenshot({ path: `${artifacts}/${file}.png`, fullPage: true, animations: 'disabled' }) }
+
+;(async () => {
+  await fs.mkdir(artifacts, { recursive: true })
+  const browser = await chromium.launch({ headless: true })
+  const teacher = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
+  const student = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
+  const t = await teacher.newPage()
+  const s = await student.newPage()
+  for (const page of [t, s]) page.on('pageerror', (error) => failures.push(error.message))
+  try {
+    await t.goto(`${base}/login`)
+    await check('sign-in screen loads', () => visible(t.getByRole('heading', { name: 'Welcome back.' })))
+    await screenshot(t, 'login')
+    await t.getByLabel('Email address').fill('teacher@example.com')
+    await t.getByLabel('Password', { exact: true }).fill('password')
+    await t.getByRole('button', { name: 'Sign in', exact: true }).click()
+    await check('teacher browser session works', () => visible(t.getByRole('button', { name: 'New course', exact: true })))
+    const oldFixtures = await t.evaluate(async () => {
+      const token = decodeURIComponent(document.cookie.split('; ').find((part) => part.startsWith('XSRF-TOKEN='))?.slice(11) || '')
+      let page = 1, last = 1, removed = 0
+      const records = []
+      do {
+        const response = await fetch(`/api/v1/courses?page=${page++}`, { credentials: 'include', headers: { Accept: 'application/json' } })
+        const body = await response.json()
+        records.push(...body.data)
+        last = body.meta.last_page
+      } while (page <= last)
+      for (const record of records) {
+        if (/^Frontend studio \d+$/.test(record.title) && record.description === 'A focused space to explore Go, share work, and grow through feedback.') {
+          const result = await fetch(`/api/v1/courses/${record.id}`, { method: 'DELETE', credentials: 'include', headers: { Accept: 'application/json', 'X-XSRF-TOKEN': token } })
+          if (result.ok) removed++
+        }
+      }
+      return removed
+    })
+    if (oldFixtures) { await t.reload(); await visible(t.getByRole('button', { name: 'New course', exact: true })) }
+    await t.waitForFunction(() => [...document.querySelectorAll('.stat-card strong')].every((node) => node.textContent !== '—'))
+    await screenshot(t, 'teacher-overview')
+    await t.getByRole('button', { name: 'New course', exact: true }).click()
+    let dialog = t.getByRole('dialog')
+    await dialog.getByLabel('Course name').fill(name)
+    await dialog.getByLabel('Description').fill('A focused space to explore Go, share work, and grow through feedback.')
+    await dialog.getByRole('button', { name: 'Create course', exact: true }).click()
+    await check('course creation persists', () => visible(t.getByRole('heading', { name, exact: true })))
+    await t.locator('a.course-card').filter({ hasText: name }).click()
+    await t.getByRole('button', { name: 'New assignment', exact: true }).click()
+    dialog = t.getByRole('dialog')
+    await dialog.getByLabel('Assignment title').fill('Build something thoughtful')
+    await dialog.getByLabel('The brief').fill('Build a small Go module. Keep the design simple, cover the edge cases, and explain your choices.\n\nSubmit a public repository with a root go.mod.')
+    await dialog.getByRole('button', { name: 'Create assignment', exact: true }).click()
+    await check('assignment creation opens the real detail page', () => visible(t.getByRole('heading', { name: 'Build something thoughtful', exact: true })))
+    const assignmentPath = new URL(t.url()).pathname
+    coursePath = assignmentPath.split('/assignments/')[0]
+    await screenshot(t, 'teacher-assignment')
+    await s.goto(`${base}/register`)
+    await s.getByLabel('Full name').fill('Jamie Avery')
+    await s.getByLabel('Email address').fill(email)
+    await s.getByLabel('Password', { exact: true }).fill('password123')
+    await s.getByLabel('Confirm password').fill('password123')
+    await s.getByRole('button', { name: 'Create account', exact: true }).click()
+    await check('student registration and session login work', () => visible(s.getByRole('heading', { name: 'Welcome back, Jamie.' })))
+    assert.equal(await s.getByRole('button', { name: 'New course', exact: true }).count(), 0)
+    checks++; console.log('PASS student has no teacher controls')
+    await s.goto(`${base}${coursePath}`)
+    await check('unenrolled student cannot open a course', () => visible(s.getByRole('heading', { name: 'We couldn’t open this course' })))
+    await t.goto(`${base}${coursePath}/students`)
+    await t.getByRole('button', { name: 'Add student', exact: true }).click()
+    dialog = t.getByRole('dialog')
+    await dialog.getByLabel('Student email').fill(email)
+    await dialog.getByRole('button', { name: 'Add student', exact: true }).click()
+    await check('enrollment appears in the roster', () => visible(t.getByText(email, { exact: true })))
+    await s.goto(`${base}${assignmentPath}`)
+    await s.getByLabel('Public repository URL').fill('https://github.com/google/uuid')
+    await s.getByRole('button', { name: 'Submit repository', exact: true }).click()
+    await check('repository submission is accepted', () => visible(s.getByRole('button', { name: 'View attempt 1', exact: true })))
+    await check('real Go checks reach passed through automatic polling', () => visible(s.locator('tbody tr').first().getByText('Checks passed', { exact: true }), 180000))
+    await screenshot(s, 'student-assignment')
+    await s.getByRole('button', { name: 'View attempt 1', exact: true }).click()
+    await check('student can inspect check feedback', () => visible(s.getByRole('dialog').getByText('go test ./...', { exact: true })))
+    await s.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
+    await t.goto(`${base}${assignmentPath}`)
+    await t.getByRole('button', { name: 'View Jamie Avery, attempt 1', exact: true }).click()
+    await t.getByRole('dialog').getByRole('button', { name: 'Review & grade', exact: true }).click()
+    dialog = t.getByRole('dialog')
+    await dialog.getByLabel(/^Score/).fill('90.5')
+    await dialog.getByLabel(/^Feedback/).fill('Thoughtful implementation. The edge cases are well covered.')
+    await dialog.getByRole('button', { name: 'Save grade', exact: true }).click()
+    await check('teacher final grade is saved', () => visible(t.getByRole('status').getByText('Grade saved.', { exact: true })))
+    await t.goto(`${base}${coursePath}/gradebook`)
+    await t.getByRole('button', { name: 'Add assessment', exact: true }).click()
+    dialog = t.getByRole('dialog')
+    await dialog.getByLabel('Assessment title').fill('Seminar reflection')
+    await dialog.getByRole('button', { name: 'Save assessment', exact: true }).click()
+    await t.getByRole('button', { name: 'Assign grade for Jamie Avery, Seminar reflection', exact: true }).click()
+    dialog = t.getByRole('dialog')
+    await dialog.getByLabel(/^Score/).fill('22.5')
+    await dialog.getByLabel(/^Feedback/).fill('A clear and considered reflection.')
+    await dialog.getByRole('button', { name: 'Save grade', exact: true }).click()
+    await check('manual grades recalculate the teacher gradebook', () => visible(t.getByText('86.92%', { exact: true })))
+    await screenshot(t, 'teacher-gradebook')
+    await s.goto(`${base}${coursePath}/gradebook`)
+    await check('student progress uses the actual graded totals', () => visible(s.getByText('Thoughtful implementation. The edge cases are well covered.', { exact: true })))
+    assert.equal(await s.getByText('86.92%', { exact: true }).count(), 2)
+    checks++; console.log('PASS student semester percentage and graded average agree')
+    await visible(s.locator('.sidebar .course-nav').filter({ hasText: name }))
+    await screenshot(s, 'student-progress')
+    await t.getByRole('button', { name: 'Edit Seminar reflection', exact: true }).click()
+    dialog = t.getByRole('dialog')
+    await dialog.getByLabel('Maximum score').fill('40')
+    await dialog.getByRole('button', { name: 'Save assessment', exact: true }).click()
+    await check('locked maximum errors remain visible in the form', () => visible(dialog.getByText('The maximum score cannot be changed after a grade exists.', { exact: true })))
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await s.goto(`${base}${assignmentPath}`)
+    await visible(s.locator('.grade-card .grade-number'))
+    await t.getByRole('button', { name: 'Adjust grade for Jamie Avery, Build something thoughtful', exact: true }).click()
+    dialog = t.getByRole('dialog')
+    await dialog.getByLabel(/^Score/).fill('95')
+    await dialog.getByRole('button', { name: 'Save grade', exact: true }).click()
+    await visible(t.getByRole('status').getByText('Grade updated.', { exact: true }))
+    await s.getByRole('button', { name: 'Refresh submissions', exact: true }).click()
+    await check('refresh retrieves an adjusted existing final grade', async () => {
+      await s.waitForFunction(() => document.querySelector('.grade-card .grade-number')?.textContent?.includes('95'))
+    })
+    await s.getByLabel('Public repository URL').fill('https://github.com/google/uuid')
+    await s.getByRole('button', { name: 'Submit another attempt', exact: true }).click()
+    await check('resubmission creates a separate attempt', () => visible(s.getByRole('button', { name: 'View attempt 2', exact: true })))
+    assert.match(await s.locator('.grade-card .grade-number').innerText(), /95/)
+    checks++; console.log('PASS existing final grade survives a later attempt')
+    await check('second real attempt completes', () => visible(s.locator('tbody tr').first().getByText('Checks passed', { exact: true }), 180000))
+    await t.setViewportSize({ width: 390, height: 844 })
+    await t.goto(`${base}${coursePath}`)
+    await check('mobile course view fits the viewport', async () => { await visible(t.getByRole('heading', { name, exact: true })); assert.equal(await t.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true) })
+    await t.getByRole('button', { name: 'Open navigation', exact: true }).click()
+    await check('mobile navigation opens', () => visible(t.locator('.sidebar.sidebar-open')))
+    await t.keyboard.press('Escape')
+    await screenshot(t, 'mobile-course')
+    await t.setViewportSize({ width: 1440, height: 1000 })
+    await t.getByRole('button', { name: 'Archive course', exact: true }).click()
+    dialog = t.getByRole('dialog')
+    await dialog.getByRole('button', { name: 'Archive course', exact: true }).click()
+    await check('archiving preserves the course history', () => visible(t.getByText('This course is archived. You can still explore its history.', { exact: true })))
+    await s.goto(`${base}${assignmentPath}`)
+    await check('archived courses disable further submissions', () => visible(s.getByText('This assignment is read-only. Submissions and feedback are preserved.', { exact: true })))
+    await s.getByRole('button', { name: 'Sign out', exact: true }).click()
+    await check('sign out clears the session and returns to sign in', () => visible(s.getByRole('heading', { name: 'Welcome back.', exact: true })))
+    await s.goto(`${base}/courses`)
+    await check('protected routes require a new session after sign out', () => visible(s.getByRole('heading', { name: 'Welcome back.', exact: true })))
+    assert.deepEqual(failures, [])
+    console.log(`PASS no uncaught browser errors\n${checks + 1} browser checks passed.`)
+  } catch (error) {
+    await screenshot(t, 'failure-teacher').catch(() => {})
+    await screenshot(s, 'failure-student').catch(() => {})
+    console.error(error)
+    console.error('Browser errors:', failures)
+    process.exitCode = 1
+  } finally {
+    if (coursePath) await t.evaluate(async (path) => {
+      const token = decodeURIComponent(document.cookie.split('; ').find((part) => part.startsWith('XSRF-TOKEN='))?.slice(11) || '')
+      await fetch(`/api/v1${path}`, { method: 'DELETE', credentials: 'include', headers: { Accept: 'application/json', 'X-XSRF-TOKEN': token } })
+    }, coursePath).catch(() => {})
+    await browser.close()
+  }
+})()

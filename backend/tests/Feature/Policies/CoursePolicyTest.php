@@ -49,4 +49,20 @@ class CoursePolicyTest extends TestCase
         $this->assertTrue(Gate::forUser($owner)->allows('delete', $course));
         $this->assertFalse(Gate::forUser($owner)->allows('update', $course));
     }
+
+    public function test_only_owner_views_gradebook_and_only_enrolled_student_views_own_progress(): void
+    {
+        $course = Course::factory()->create();
+        $student = User::factory()->student()->create();
+        $outsider = User::factory()->student()->create();
+        $otherTeacher = User::factory()->teacher()->create();
+        Enrollment::factory()->for($course)->for($student, 'student')->create();
+
+        $this->assertTrue(Gate::forUser($course->teacher)->allows('viewGradebook', $course));
+        $this->assertFalse(Gate::forUser($otherTeacher)->allows('viewGradebook', $course));
+        $this->assertFalse(Gate::forUser($student)->allows('viewGradebook', $course));
+        $this->assertTrue(Gate::forUser($student)->allows('viewProgress', $course));
+        $this->assertFalse(Gate::forUser($outsider)->allows('viewProgress', $course));
+        $this->assertFalse(Gate::forUser($course->teacher)->allows('viewProgress', $course));
+    }
 }

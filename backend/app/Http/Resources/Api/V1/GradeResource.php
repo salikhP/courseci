@@ -19,6 +19,7 @@ class GradeResource extends JsonResource
         return [
             'id' => $this->id,
             'grade_item_id' => $this->grade_item_id,
+            'student_id' => $this->student_id,
             'submission_id' => $this->submission_id,
             'score' => $this->score,
             'feedback' => $this->feedback,
