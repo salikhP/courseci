@@ -1,5 +1,8 @@
 # CourseCI
 
+For the production homelab architecture, deployment files, and commands by machine,
+see [the deployment runbook](deploy/README.md).
+
 CourseCI is organized as a monorepo. The Laravel backend submitted for this midterm is in `backend/`. Docker configuration and API testing files are kept at the repository root.
 
 ## Repository structure

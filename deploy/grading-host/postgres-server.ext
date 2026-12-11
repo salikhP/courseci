@@ -1,0 +1,4 @@
+subjectAltName=DNS:courseci-postgres,DNS:courseci-postgres.courseci.svc,DNS:courseci-postgres.courseci.svc.cluster.local,DNS:courseci-db.pernebek.internal
+basicConstraints=critical,CA:FALSE
+keyUsage=critical,digitalSignature,keyEncipherment
+extendedKeyUsage=serverAuth

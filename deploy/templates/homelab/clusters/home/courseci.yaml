@@ -1,0 +1,91 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: courseci-__RELEASE_ID__
+  namespace: flux-system
+spec:
+  interval: 1m
+  url: 'ssh://git@github.com/salikhP/courseci.git'
+  ref:
+    commit: __APP_RELEASE_COMMIT__
+  secretRef:
+    name: courseci-git-auth
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: courseci-config
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 8m
+  sourceRef:
+    kind: GitRepository
+    name: courseci-__RELEASE_ID__
+  path: ./deploy/kubernetes/production/config
+  prune: false
+  wait: true
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: courseci-database
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 8m
+  sourceRef:
+    kind: GitRepository
+    name: courseci-__RELEASE_ID__
+  path: ./deploy/kubernetes/production/database
+  prune: false
+  wait: true
+  dependsOn:
+    - name: courseci-storage
+    -
+      name: courseci-config
+      readyExpr: "dep.status.lastAppliedRevision.endsWith('__APP_RELEASE_COMMIT__') && dep.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True') && dep.metadata.generation == dep.status.observedGeneration"
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: courseci-migrations
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 8m
+  sourceRef:
+    kind: GitRepository
+    name: courseci-__RELEASE_ID__
+  path: ./deploy/kubernetes/production/migrations
+  prune: true
+  wait: true
+  dependsOn:
+    -
+      name: courseci-database
+      readyExpr: "dep.status.lastAppliedRevision.endsWith('__APP_RELEASE_COMMIT__') && dep.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True') && dep.metadata.generation == dep.status.observedGeneration"
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: courseci-runtime
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 8m
+  sourceRef:
+    kind: GitRepository
+    name: courseci-__RELEASE_ID__
+  path: ./deploy/kubernetes/production/runtime
+  prune: true
+  wait: true
+  dependsOn:
+    -
+      name: courseci-migrations
+      readyExpr: "dep.status.lastAppliedRevision.endsWith('__APP_RELEASE_COMMIT__') && dep.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True') && dep.metadata.generation == dep.status.observedGeneration"
+    -
+      name: shared-gateway

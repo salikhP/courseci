@@ -1,0 +1,46 @@
+name: courseci-grading
+x-worker: &worker
+  image: ${WORKER_IMAGE:?Supply the digest-pinned worker image}
+  env_file: [.env.production]
+  environment:
+    DB_HOST: courseci-db.pernebek.internal
+    DB_PORT: "30432"
+    DB_SSLMODE: verify-full
+    DB_SSLROOTCERT: /etc/courseci-db/ca.crt
+    GRADING_ENABLED: "true"
+    GRADING_IMAGE: ${RUNNER_IMAGE:?Supply the digest-pinned runner image}
+  extra_hosts:
+    - "courseci-db.pernebek.internal:${DB_NODE_IP:?Supply the database node private IP}"
+  group_add: ["${DOCKER_GID:?Supply the Docker socket group ID}"]
+  volumes:
+    - /var/run/docker.sock:/var/run/docker.sock
+    - ./ca.crt:/etc/courseci-db/ca.crt:ro
+  read_only: true
+  tmpfs:
+    - /tmp:rw,nosuid,nodev,size=32m,uid=33,gid=33,mode=1777
+    - /var/www/html/storage:rw,nosuid,nodev,size=32m,uid=33,gid=33,mode=0770
+    - /var/www/html/bootstrap/cache:rw,nosuid,nodev,size=8m,uid=33,gid=33,mode=0770
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: local
+    options:
+      max-size: "10m"
+      max-file: "3"
+  restart: unless-stopped
+  stop_grace_period: 160s
+services:
+  worker:
+    <<: *worker
+    mem_limit: 256m
+  scheduler:
+    <<: *worker
+    command: [php, artisan, schedule:work, --no-interaction]
+    mem_limit: 128m
+  runner-image:
+    profiles: [prepare]
+    image: ${RUNNER_IMAGE:?Supply the digest-pinned runner image}
+    command: [go, version]
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]

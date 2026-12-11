@@ -1,0 +1,93 @@
+name: Test and publish CourseCI images
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: courseci-images-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build development and integration-test images
+        run: docker compose --profile grading build backend frontend grading-worker runner-image
+      - name: Start disposable PostgreSQL
+        run: docker compose up -d --wait postgres
+      - name: Backend acceptance tests
+        run: docker compose run --rm --no-deps -e APP_ENV=testing -e DB_DATABASE=courseci_test backend php artisan test --compact
+      - name: Real isolated Go runner tests
+        run: docker compose --profile grading run --rm --no-deps -e APP_ENV=testing -e DB_DATABASE=courseci_test -e GRADING_INTEGRATION=1 grading-worker php artisan test --compact tests/Feature/Grading/DockerGradingIntegrationTest.php
+      - name: Frontend lint, types, and production bundle
+        run: docker compose run --rm --no-deps frontend sh -c 'npx oxlint src && npx eslint src && npm run build'
+      - name: Clean up disposable services
+        if: always()
+        run: docker compose --profile grading down --volumes
+  publish:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - component: api
+            file: docker/production/api.Dockerfile
+            target: api
+            context: .
+          - component: worker
+            file: docker/production/api.Dockerfile
+            target: worker
+            context: .
+          - component: frontend
+            file: frontend/Dockerfile
+            target: production
+            context: frontend
+          - component: runner
+            file: docker/grading/Dockerfile
+            target: ''
+            context: .
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build an AMD64 image
+        id: image
+        env:
+          COMPONENT: ${{ matrix.component }}
+          FILE: ${{ matrix.file }}
+          TARGET: ${{ matrix.target }}
+          CONTEXT: ${{ matrix.context }}
+        shell: bash
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}-${COMPONENT}:sha-${GITHUB_SHA}"
+          options=()
+          if [ -n "$TARGET" ]; then options+=(--target "$TARGET"); fi
+          docker build --platform linux/amd64 --file "$FILE" "${options[@]}" \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" --tag "$image" "$CONTEXT"
+          echo "reference=$image" >> "$GITHUB_OUTPUT"
+      - name: Production image smoke test
+        env:
+          IMAGE: ${{ steps.image.outputs.reference }}
+          COMPONENT: ${{ matrix.component }}
+        run: bash ci/smoke-image.sh "$COMPONENT" "$IMAGE"
+      - name: Publish to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE: ${{ steps.image.outputs.reference }}
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
+          digest=$(docker buildx imagetools inspect "$IMAGE" --format '{{.Manifest.Digest}}')
+          echo "${IMAGE%:*}@${digest}" >> "$GITHUB_STEP_SUMMARY"
+      - name: Log out
+        if: always()
+        run: docker logout ghcr.io

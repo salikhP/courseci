@@ -61,3 +61,8 @@ pnpm-debug.log*
 # ====================
 *.tmp
 *.temp
+
+# Homelab production credentials, private TLS keys, and database dumps
+/deploy/.secrets/
+*.dump
+*.dump.partial

@@ -1,0 +1,15 @@
+[Unit]
+Description=CourseCI grading services on the homelab host
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/courseci-grading
+ExecStart=/usr/bin/docker compose --env-file host.env --env-file release.env up -d worker scheduler
+ExecStop=/usr/bin/docker compose --env-file host.env --env-file release.env stop -t 160 worker scheduler
+TimeoutStartSec=180
+TimeoutStopSec=180
+[Install]
+WantedBy=multi-user.target
