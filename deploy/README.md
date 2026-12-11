@@ -199,16 +199,9 @@ renew it with the same CA rather than regenerating application credentials.
 The DB init script creates a non-superuser `courseci` role only on empty PGDATA;
 changing a Secret later does not change the existing role's password.
 
-On **k8s-master**, give Flux its own read-only CourseCI deploy key:
-
-```bash
-flux create secret git courseci-git-auth --namespace=flux-system \
-  --url=ssh://git@github.com/salikhP/courseci.git --ssh-key-algorithm=ed25519
-kubectl -n flux-system get secret courseci-git-auth -o jsonpath='{.data.identity\.pub}' | base64 -d
-```
-
-Add the printed public key to the CourseCI GitHub repository's deploy keys without
-write access. Reuse the Secret if it already exists; do not commit its private key.
+The CourseCI repository is public. Its Flux source uses anonymous HTTPS, so no
+GitHub deploy key or Git authentication Secret is needed for this application.
+The existing homelab repository source is unchanged.
 
 On the **Mac**, copy the non-secret files into the homelab repository:
 
@@ -247,8 +240,9 @@ kubectl -n courseci get httproute courseci -o yaml
 ```
 
 Expected: storage/config → DB Ready → migration Complete → API/frontend Ready.
-Dependencies require the **same app revision**, so an old migration's success
-cannot admit a new runtime. The release-specific migration Job has no TTL, which
+Flux’s built-in dependency checks require readiness and the **same app revision**
+for stages sharing the CourseCI source, so an old migration’s success cannot admit
+a new runtime. No custom `readyExpr` is needed. The release-specific migration Job has no TTL, which
 avoids Flux continually recreating TTL-deleted Jobs. HTTPRoute must report
 `Accepted=True` and `ResolvedRefs=True`. Database/PVC retention is separate from
 disposable runtime pruning.
@@ -268,14 +262,27 @@ On the **homelab host**, copy the service files and only the required credential
 from the master checkout. The target directory is new and owned by your account:
 
 ```bash
+# Stage under $HOME so the Multipass snap can access the destination.
+# Stop immediately if any transfer fails.
+(
+set -e
 umask 077
-sudo install -d -o "$(id -un)" -g "$(id -gn)" -m 0750 /opt/courseci-grading
+courseci_stage=$(mktemp -d "$HOME/courseci-grading-transfer.XXXXXX")
+chmod 700 "$courseci_stage"
 for file in compose.yaml release.env courseci-grading.service; do
-  multipass transfer "k8s-master:/home/ubuntu/courseci/deploy/grading-host/$file" "/opt/courseci-grading/$file"
+  multipass transfer "k8s-master:/home/ubuntu/courseci/deploy/grading-host/$file" "$courseci_stage/"
 done
 for file in .env.production ca.crt; do
-  multipass transfer "k8s-master:/home/ubuntu/courseci/deploy/.secrets/$file" "/opt/courseci-grading/$file"
+  multipass transfer "k8s-master:/home/ubuntu/courseci/deploy/.secrets/$file" "$courseci_stage/"
 done
+sudo install -d -o "$(id -un)" -g "$(id -gn)" -m 0750 /opt/courseci-grading
+for file in compose.yaml release.env courseci-grading.service .env.production ca.crt; do
+  install -m 0600 "$courseci_stage/$file" "/opt/courseci-grading/$file"
+done
+# Remove staged credentials only after every install succeeds.
+rm -- "$courseci_stage/.env.production"
+rmdir --ignore-fail-on-non-empty "$courseci_stage"
+)
 cd /opt/courseci-grading
 chmod 600 .env.production
 chmod 644 ca.crt

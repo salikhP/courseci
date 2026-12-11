@@ -5,11 +5,9 @@ metadata:
   namespace: flux-system
 spec:
   interval: 1m
-  url: 'ssh://git@github.com/salikhP/courseci.git'
+  url: https://github.com/salikhP/courseci.git
   ref:
     commit: __APP_RELEASE_COMMIT__
-  secretRef:
-    name: courseci-git-auth
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -46,7 +44,6 @@ spec:
     - name: courseci-storage
     -
       name: courseci-config
-      readyExpr: "dep.status.lastAppliedRevision.endsWith('__APP_RELEASE_COMMIT__') && dep.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True') && dep.metadata.generation == dep.status.observedGeneration"
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -66,7 +63,6 @@ spec:
   dependsOn:
     -
       name: courseci-database
-      readyExpr: "dep.status.lastAppliedRevision.endsWith('__APP_RELEASE_COMMIT__') && dep.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True') && dep.metadata.generation == dep.status.observedGeneration"
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -86,6 +82,5 @@ spec:
   dependsOn:
     -
       name: courseci-migrations
-      readyExpr: "dep.status.lastAppliedRevision.endsWith('__APP_RELEASE_COMMIT__') && dep.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True') && dep.metadata.generation == dep.status.observedGeneration"
     -
       name: shared-gateway
