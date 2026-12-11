@@ -1,0 +1,8 @@
+resources:
+  - resources.yaml
+configMapGenerator:
+  - name: courseci-postgres-config
+    namespace: courseci
+    files:
+      - init.sh
+      - pg_hba.conf

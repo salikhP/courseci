@@ -1,0 +1,295 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: courseci-api
+  namespace: courseci
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: courseci
+      app.kubernetes.io/component: api
+  template:
+    metadata:
+      annotations:
+        courseci.pernebek.com/release: 70c8beb44b47
+      labels:
+        app.kubernetes.io/part-of: courseci
+        app.kubernetes.io/component: api
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 33
+        runAsGroup: 33
+        fsGroup: 33
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        -
+          name: api
+          image: ghcr.io/salikhp/courseci-api@sha256:ed7328d4c9c3750471efdc6f5acb7acfc609dd85027b075721cdf22950a70e08
+          envFrom:
+            -
+              configMapRef:
+                name: courseci-config
+            -
+              secretRef:
+                name: courseci-app
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            -
+              name: storage
+              mountPath: /var/www/html/storage
+            -
+              name: cache
+              mountPath: /var/www/html/bootstrap/cache
+            -
+              name: tmp
+              mountPath: /tmp
+            -
+              name: db-ca
+              mountPath: /etc/courseci-db
+              readOnly: true
+            -
+              name: apache-run
+              mountPath: /var/run/apache2
+            -
+              name: apache-lock
+              mountPath: /var/lock/apache2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 192Mi
+            limits:
+              cpu: '1'
+              memory: 512Mi
+          ports:
+            -
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 8080
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /up
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 3
+          startupProbe:
+            httpGet:
+              path: /up
+              port: 8080
+            failureThreshold: 30
+            periodSeconds: 2
+      volumes:
+        -
+          name: storage
+          emptyDir:
+            sizeLimit: 128Mi
+        -
+          name: cache
+          emptyDir:
+            sizeLimit: 16Mi
+        -
+          name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+        -
+          name: db-ca
+          secret:
+            secretName: courseci-db-ca
+        -
+          name: apache-run
+          emptyDir: {}
+        -
+          name: apache-lock
+          emptyDir: {}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: courseci-frontend
+  namespace: courseci
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: courseci
+      app.kubernetes.io/component: frontend
+  template:
+    metadata:
+      annotations:
+        courseci.pernebek.com/release: 70c8beb44b47
+      labels:
+        app.kubernetes.io/part-of: courseci
+        app.kubernetes.io/component: frontend
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        fsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        -
+          name: frontend
+          image: ghcr.io/salikhp/courseci-frontend@sha256:d114909696f76147b95b4eaf5b8b044abdaccec61f137f9c5d0bffe75da83ef5
+          ports:
+            -
+              containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+          volumeMounts:
+            -
+              name: tmp
+              mountPath: /tmp
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+      volumes:
+        -
+          name: tmp
+          emptyDir:
+            sizeLimit: 32Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: courseci-api
+  namespace: courseci
+spec:
+  selector:
+    app.kubernetes.io/part-of: courseci
+    app.kubernetes.io/component: api
+  ports:
+    -
+      port: 80
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: courseci-frontend
+  namespace: courseci
+spec:
+  selector:
+    app.kubernetes.io/part-of: courseci
+    app.kubernetes.io/component: frontend
+  ports:
+    -
+      port: 80
+      targetPort: 8080
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: courseci
+  namespace: courseci
+spec:
+  parentRefs:
+    -
+      name: homelab
+      namespace: nginx-gateway
+      sectionName: http
+  hostnames:
+    - courseci.pernebek.com
+  rules:
+    -
+      matches:
+        -
+          path:
+            type: PathPrefix
+            value: /api
+        -
+          path:
+            type: PathPrefix
+            value: /sanctum
+        -
+          path:
+            type: PathPrefix
+            value: /up
+        -
+          path:
+            type: PathPrefix
+            value: /health/ready
+        -
+          path:
+            type: PathPrefix
+            value: /docs
+      filters:
+        -
+          type: RequestHeaderModifier
+          requestHeaderModifier:
+            set:
+              -
+                name: X-Forwarded-Proto
+                value: https
+              -
+                name: X-Forwarded-Port
+                value: '443'
+      backendRefs:
+        -
+          name: courseci-api
+          port: 80
+    -
+      matches:
+        -
+          path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        -
+          name: courseci-frontend
+          port: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: courseci-api
+  namespace: courseci
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/part-of: courseci
+      app.kubernetes.io/component: api
+  policyTypes:
+    - Ingress
+  ingress:
+    -
+      from:
+        -
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: nginx-gateway
+      ports:
+        -
+          protocol: TCP
+          port: 8080
