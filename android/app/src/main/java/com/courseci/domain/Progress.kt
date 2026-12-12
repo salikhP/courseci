@@ -24,19 +24,26 @@ fun resolveAssignmentState(
     latestSubmission: Submission?,
     grade: Grade?,
     now: Instant,
-): AssignmentState = when {
-    grade != null -> AssignmentState.GRADED
-    latestSubmission != null && !latestSubmission.status.isFinished -> AssignmentState.GRADING
-    latestSubmission != null -> AssignmentState.AWAITING_REVIEW
-    assignment.opensAt != null && now < assignment.opensAt -> AssignmentState.UPCOMING
-    assignment.dueAt != null && now > assignment.dueAt -> AssignmentState.OVERDUE
-    assignment.dueAt != null && Duration.between(now, assignment.dueAt) <= DUE_SOON_WINDOW -> AssignmentState.DUE_SOON
-    else -> AssignmentState.OPEN
-}
+): AssignmentState =
+    when {
+        grade != null -> AssignmentState.GRADED
+        latestSubmission != null && !latestSubmission.status.isFinished -> AssignmentState.GRADING
+        latestSubmission != null -> AssignmentState.AWAITING_REVIEW
+        assignment.opensAt != null && now < assignment.opensAt -> AssignmentState.UPCOMING
+        assignment.dueAt != null && now > assignment.dueAt -> AssignmentState.OVERDUE
+        assignment.dueAt != null && Duration.between(now, assignment.dueAt) <= DUE_SOON_WINDOW ->
+            AssignmentState.DUE_SOON
+        else -> AssignmentState.OPEN
+    }
 
 /** Whether the student may (re)submit right now. Resubmission is allowed until the deadline */
-fun canSubmit(assignment: Assignment, latestSubmission: Submission?, grade: Grade?, now: Instant): Boolean {
-    if (grade != null) return false
+fun canSubmit(
+    assignment: Assignment,
+    latestSubmission: Submission?,
+    grade: Grade?,
+    now: Instant,
+): Boolean {
+    if (assignment.archived) return false
     if (latestSubmission != null && !latestSubmission.status.isFinished) return false
     if (assignment.opensAt != null && now < assignment.opensAt) return false
     if (assignment.dueAt != null && now > assignment.dueAt) return false
@@ -57,16 +64,22 @@ fun buildOverviews(
     grades: List<Grade>,
     now: Instant,
 ): List<AssignmentOverview> {
-    val latestByAssignment = submissions
-        .groupBy { it.assignmentId }
-        .mapValues { (_, attempts) -> attempts.maxBy { it.attemptNumber } }
+    val latestByAssignment =
+        submissions
+            .groupBy { it.assignmentId }
+            .mapValues { (_, attempts) -> attempts.maxBy { it.attemptNumber } }
     val gradeByAssignment = grades.associateBy { it.assignmentId }
 
     return assignments
         .map { assignment ->
             val latest = latestByAssignment[assignment.id]
             val grade = gradeByAssignment[assignment.id]
-            AssignmentOverview(assignment, resolveAssignmentState(assignment, latest, grade, now), latest, grade)
+            AssignmentOverview(
+                assignment,
+                resolveAssignmentState(assignment, latest, grade, now),
+                latest,
+                grade,
+            )
         }
         .sortedWith(compareBy(nullsLast<Instant>()) { it.assignment.dueAt })
 }

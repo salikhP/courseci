@@ -2,17 +2,8 @@ package com.courseci.data.model
 
 import java.time.Instant
 
-/**
- * Domain models mirroring the backend schema (users, courses, assignments,
- * submissions, grading_runs, grades). Field names follow the API so the fake
- * repository can later be replaced by a network-backed one
- */
-
-data class Student(
-    val id: Long,
-    val name: String,
-    val email: String,
-)
+/** Student-facing domain models, independent from API DTOs and Room entities. */
+data class Student(val id: Long, val name: String, val email: String)
 
 data class Course(
     val id: Long,
@@ -29,6 +20,7 @@ data class Assignment(
     val maxScore: Double,
     val opensAt: Instant?,
     val dueAt: Instant?,
+    val archived: Boolean = false,
 )
 
 /** Mirrors the backend `GradingStatus` enum */
@@ -61,6 +53,9 @@ data class Submission(
     val status: GradingStatus,
     val submittedAt: Instant,
     val checks: List<CheckResult> = emptyList(),
+    val commitSha: String? = null,
+    val output: String = "",
+    val errorCode: String? = null,
 )
 
 /** Final grade assigned by the teacher after reviewing a submission */
@@ -71,3 +66,5 @@ data class Grade(
     val feedback: String?,
     val gradedAt: Instant,
 )
+
+data class ManualAssessment(val title: String, val maxScore: Double, val grade: Grade?)

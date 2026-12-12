@@ -16,12 +16,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Cancel
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -68,7 +68,8 @@ fun SubmitRepositoryForm(
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        colors =
+            CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
@@ -97,9 +98,17 @@ fun SubmitRepositoryForm(
                 modifier = Modifier.align(Alignment.End),
             ) {
                 if (isSubmitting) {
-                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                    CircularProgressIndicator(
+                        Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                    )
                 } else {
-                    Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(
+                        Icons.AutoMirrored.Outlined.Send,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
                     Text("Submit", modifier = Modifier.padding(start = 8.dp))
                 }
             }
@@ -112,12 +121,16 @@ fun SubmitRepositoryForm(
 fun SubmissionResultCard(submission: Submission, now: Instant, modifier: Modifier = Modifier) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        colors =
+            CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Attempt #${submission.attemptNumber}", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Attempt #${submission.attemptNumber}",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
                     Text(
                         "Submitted ${submission.submittedAt.formatRelative(now)}",
                         style = MaterialTheme.typography.bodySmall,
@@ -133,6 +146,23 @@ fun SubmissionResultCard(submission: Submission, now: Instant, modifier: Modifie
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            submission.commitSha?.let {
+                Text("Commit ${it.take(12)}", style = MaterialTheme.typography.bodySmall)
+            }
+            submission.errorCode?.let {
+                Text(it.replace('_', ' '), color = MaterialTheme.colorScheme.error)
+            }
+            if (submission.output.isNotBlank()) {
+                CheckResultItem(
+                    CheckResult(
+                        "Runner output",
+                        "Combined stdout / stderr",
+                        submission.status == GradingStatus.PASSED,
+                        submission.output,
+                    ),
+                    key = "output-${submission.id}",
+                )
+            }
             GradingPipeline(submission.status)
             if (submission.checks.isNotEmpty()) {
                 HorizontalDivider()
@@ -147,36 +177,43 @@ fun SubmissionResultCard(submission: Submission, now: Instant, modifier: Modifie
 /** Queued → Running → Result, highlighting the current step */
 @Composable
 private fun GradingPipeline(status: GradingStatus) {
-    val step = when (status) {
-        GradingStatus.QUEUED -> 0
-        GradingStatus.RUNNING -> 1
-        else -> 2
-    }
+    val step =
+        when (status) {
+            GradingStatus.QUEUED -> 0
+            GradingStatus.RUNNING -> 1
+            else -> 2
+        }
     val labels = listOf("Queued", "Running", if (status.isFinished) status.label else "Result")
     Row(verticalAlignment = Alignment.CenterVertically) {
         labels.forEachIndexed { index, label ->
             val active = index <= step
-            val color by animateColorAsState(
-                if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                label = "pipelineStep",
-            )
+            val color by
+                animateColorAsState(
+                    if (active) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.outlineVariant,
+                    label = "pipelineStep",
+                )
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size(12.dp).background(color, CircleShape))
                 Text(
                     label,
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color =
+                        if (active) MaterialTheme.colorScheme.onSurface
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
             if (index < labels.lastIndex) {
                 Box(
-                    Modifier
-                        .weight(1f)
+                    Modifier.weight(1f)
                         .padding(horizontal = 4.dp, vertical = 0.dp)
                         .padding(bottom = 18.dp)
                         .height(2.dp)
-                        .background(if (index < step) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+                        .background(
+                            if (index < step) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.outlineVariant
+                        )
                 )
             }
         }
@@ -190,10 +227,7 @@ private fun CheckResultItem(check: CheckResult, key: String) {
     val statusColors = CourseCiTheme.statusColors
     Column {
         Row(
-            Modifier
-                .fillMaxWidth()
-                .clickable { expanded = !expanded }
-                .padding(vertical = 6.dp),
+            Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -204,7 +238,11 @@ private fun CheckResultItem(check: CheckResult, key: String) {
                 modifier = Modifier.size(20.dp),
             )
             Column(Modifier.weight(1f)) {
-                Text(check.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                Text(
+                    check.name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                )
                 Text(
                     check.command,
                     style = MaterialTheme.typography.bodySmall,
@@ -228,9 +266,7 @@ private fun CheckResultItem(check: CheckResult, key: String) {
                     style = MaterialTheme.typography.bodySmall,
                     fontFamily = MonospaceFamily,
                     softWrap = false,
-                    modifier = Modifier
-                        .horizontalScroll(rememberScrollState())
-                        .padding(12.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState()).padding(12.dp),
                 )
             }
         }
@@ -239,18 +275,25 @@ private fun CheckResultItem(check: CheckResult, key: String) {
 
 @Composable
 fun PreviousAttemptRow(submission: Submission, modifier: Modifier = Modifier) {
-    Row(
-        modifier.fillMaxWidth().padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text("Attempt #${submission.attemptNumber}", style = MaterialTheme.typography.bodyMedium)
-            Text(
-                submission.submittedAt.formatDateTime(),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    var expanded by rememberSaveable(submission.id) { mutableStateOf(false) }
+    Column {
+        if (expanded) SubmissionResultCard(submission, submission.submittedAt)
+        Row(
+            modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "Attempt #${submission.attemptNumber}",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    submission.submittedAt.formatDateTime(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            GradingStatusPill(submission.status)
         }
-        GradingStatusPill(submission.status)
     }
 }

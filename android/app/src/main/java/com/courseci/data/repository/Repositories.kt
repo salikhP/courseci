@@ -5,6 +5,8 @@ import com.courseci.data.model.Course
 import com.courseci.data.model.Grade
 import com.courseci.data.model.Student
 import com.courseci.data.model.Submission
+import com.courseci.domain.CourseSummary
+import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -19,7 +21,21 @@ interface AuthRepository {
     fun logout()
 }
 
+data class SyncState(
+    val refreshing: Boolean = false,
+    val error: String? = null,
+    val lastUpdated: Instant? = null,
+)
+
 interface CourseRepository {
+    val syncState: StateFlow<SyncState>
+
+    suspend fun refresh(force: Boolean = false): Boolean
+
+    suspend fun hasPending(): Boolean
+
+    fun observeSummaries(studentId: Long): Flow<Map<Long, CourseSummary>>
+
     fun observeCourses(studentId: Long): Flow<List<Course>>
 
     fun observeCourse(courseId: Long): Flow<Course?>

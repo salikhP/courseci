@@ -1,87 +1,117 @@
-# CourseCI Android App
+# CourseCI for Android
 
-CourseCI is an automated assessment and grade management platform for programming courses. A teacher creates an assignment, the student submits a public Git repository, CourseCI builds and tests the code in an isolated container, and the teacher assigns the final grade.
+**Your programming coursework, submissions, and feedback in one place.**
 
-This Android app is the **student-facing client**. A student can see their courses and deadlines, submit a repository, follow grading in real time, read the per-check feedback, and track grades and semester progress.
+CourseCI helps students follow their courses, submit Go projects, review automated checks, and track teacher feedback. A built-in study notebook keeps notes available offline, even without an account.
 
-> The app runs fully offline against an in-memory fake backend whose models mirror the real Laravel API schema (`backend/`). Networking will replace the fake repository after connecting backend; the UI and ViewModels will not change.
-
-## Screenshots
-
-| Sign in | Courses | Course detail |
-|---|---|---|
-| ![Sign in](docs/screenshots/01-login.png) | ![Courses](docs/screenshots/02-courses.png) | ![Course detail](docs/screenshots/03-course-detail.png) |
-
-| Grading in progress | Grading feedback | Grades |
-|---|---|---|
-| ![Grading in progress](docs/screenshots/04-grading.png) | ![Grading feedback](docs/screenshots/05-feedback.png) | ![Grades](docs/screenshots/06-grades.png) |
+[Web application](https://courseci.pernebek.com) · [REST API](https://courseci.pernebek.com/api/v1) · [Project overview](../README.md)
 
 ## Features
 
-1. **Sign in and registration.** Email/password forms with field validation that matches the backend rules (valid email, password of at least 8 characters, 
-matching confirmation). They show loading and error states and include a one-tap demo account. Public registration creates student accounts only.
+| Guests | Students |
+| --- | --- |
+| Create, read, edit, and delete study notes | Register, sign in, and view their profile |
+| Use the notebook offline | Browse enrolled courses and assignment instructions |
+| Keep notes between app launches | Submit public Go repositories and review earlier attempts |
+| | Inspect build, vet, and test results, checked commits, and execution output |
+| | Read assignment grades, manual assessments, and teacher feedback |
+| | Reopen previously loaded coursework offline |
+| | Receive notifications when checks finish or grades change |
 
-2. **Courses and assignments.** Enrolled courses show the next deadline, a to-do count and semester progress. Each course lists its assignments with 
-a status badge (Open, Due soon, Missing, Grading, Awaiting review, Graded), the deadline, and the score. Filter chips (All / To do / In review / Graded) narrow the list.
+Teachers manage courses, enrollment, and grading through the web application. Automated checks provide feedback; teachers assign final grades.
 
-3. **Repository submission with live grading.** The student submits a public `https://` repository on GitHub, GitLab or Bitbucket. URLs with credentials, ports, 
-query strings or extra paths are rejected. The attempt then moves through **Queued → Running → Passed / Failed / Timed out** on screen. Every check (`go build`, `go vet`, `go test`) shows its result and expandable output. Resubmission is allowed until the deadline, and earlier attempts stay in the history.
+## Screenshots
 
-4. **Grades and semester progress.** Shows the semester average, per-course progress (points earned out of the course total), and every graded assignment with the teacher's feedback.
+| Sign in | Registration | Courses |
+| --- | --- | --- |
+| ![Sign in](docs/screenshots/01-login.png) | ![Registration](docs/screenshots/07-register.png) | ![Courses](docs/screenshots/02-courses.png) |
 
-### Demo tips
+| Course details | Checks running | Check results |
+| --- | --- | --- |
+| ![Course details](docs/screenshots/03-course-detail.png) | ![Checks running](docs/screenshots/04-grading.png) | ![Check results](docs/screenshots/05-feedback.png) |
 
-- Use **"Use demo account"** on the sign-in screen (`student@courseci.dev` / `password`).
-- The simulated grader decides the outcome from the repository name, so every result can be reproduced:
+| Grades | Study notes | Profile |
+| --- | --- | --- |
+| ![Grades](docs/screenshots/06-grades.png) | ![Study notes](docs/screenshots/08-notes.png) | ![Profile](docs/screenshots/09-profile.png) |
 
-  | Repository name contains | Result |
-  |---|---|
-  | `broken` | build fails |
-  | `fail` | tests fail |
-  | `slow` | run times out |
-  | anything else | all checks pass |
+| Note editor | Offline coursework |
+| --- | --- |
+| ![Note editor](docs/screenshots/10-note-editor.png) | ![Offline coursework](docs/screenshots/11-offline-cache.png) |
 
-  For example, submit `https://github.com/you/bank-account-fail` for a failing run, then `https://github.com/you/bank-account` to see attempt #2 pass.
-- Deadlines are generated relative to the current time, so the demo always contains open, due-soon, missing and graded work.
-- A newly registered student has no enrollments yet and sees the empty state.
+## Run the app
 
-## Architecture
+Requires Android Studio, Android SDK 37, and an emulator or device running Android 8.0 (API 26) or newer. Use Android Studio's bundled JDK; Gradle provisions the configured Java 25 daemon toolchain.
 
-```
-ui/            Compose screens, ViewModels, reusable components, theme, navigation
- ├─ auth/        Login + Register (AuthFormViewModel)
- ├─ courses/     Courses list (CoursesViewModel)
- ├─ course/      Course detail + filters (CourseDetailViewModel)
- ├─ assignment/  Assignment detail, submit form, grading result (AssignmentDetailViewModel)
- ├─ grades/      Grades and semester progress (GradesViewModel)
- ├─ components/  StatusPill, ScoreProgress, FormTextField, PasswordTextField, cards, …
- ├─ navigation/  Type-safe routes + NavHost with bottom bar and auth gate
- └─ theme/       Material 3 color scheme, shapes, semantic status colors
-domain/        Pure Kotlin logic: validators, assignment state, progress, CourseworkInteractor
-data/          Models mirroring the API, repository interfaces, fake in-memory implementation
-AppContainer   Manual dependency injection (one instance per process)
-```
+1. Clone this repository and open the `android/` folder in Android Studio.
+2. Allow Gradle to sync, select your device, and click **Run**.
+3. Register a student account, or choose **Continue as guest** to use study notes.
+4. Ask your teacher to enroll your registered email in a course, then tap **Refresh**.
 
-## Running
+The app connects to **`https://courseci.pernebek.com/api/v1/`** by default. You do not need to run a local backend.
 
-**Requirements:** Android Studio (recent stable), JDK 17+, Android SDK 37. `minSdk` is 26.
-
-1. Open the `android/` folder in Android Studio (File → Open).
-2. Let Gradle sync, choose an emulator or device, and press **Run**.
-
-From the command line:
+To build an APK from the repository root:
 
 ```bash
 cd android
-./gradlew assembleDebug          # build the APK
-./gradlew installDebug           # install on a running emulator/device
+./gradlew assembleDebug
 ```
 
-## Tech stack
+The APK is generated at `app/build/outputs/apk/debug/app-debug.apk`. With a device connected, run `./gradlew installDebug` to install it.
 
-- Kotlin 2.4
-- Jetpack Compose (BOM 2026.09)
-- Material 3
-- Navigation Compose 2.10
-- Lifecycle ViewModel / runtime-compose 2.11
-- Kotlin Coroutines & Flow
+## Submit a project
+
+Open a course, choose an available assignment, paste a public GitHub, GitLab, or Bitbucket repository URL, and submit it. Open the attempt to follow its status and inspect the results.
+
+The repository must contain `go.mod` at its root and use standard-library or vendored dependencies. The runner executes `go build ./...`, `go vet ./...`, and `go test ./...`. Links to folders inside repositories are not supported.
+
+## Offline access and notifications
+
+Study notes work entirely offline and stay on the device. Guest notes and each student's notes are kept separately. Previously loaded courses, assignments, submissions, and grades remain readable without a connection. Creating an account, signing in, refreshing coursework, and submitting projects require internet access.
+
+Coursework refreshes when you visit screens, when you tap **Refresh**, and through background work. Enable notifications in **Profile → Enable notifications** to receive updates about completed checks and teacher grades. Background delivery timing depends on Android's scheduling.
+
+## Development
+
+### Use another backend
+
+Override the API address when building. Include `/api/v1/` and the trailing slash:
+
+```bash
+./gradlew installDebug -PcourseciApiBaseUrl=https://your-server.example/api/v1/
+```
+
+For a local backend, follow the [repository setup guide](../README.md#run-locally), then use the emulator address:
+
+```bash
+./gradlew installDebug -PcourseciApiBaseUrl=http://10.0.2.2:8000/api/v1/
+```
+
+For a USB-connected physical device:
+
+```bash
+adb reverse tcp:8000 tcp:8000
+./gradlew installDebug -PcourseciApiBaseUrl=http://127.0.0.1:8000/api/v1/
+```
+
+Sign out before switching servers. Debug builds permit local HTTP for these addresses; release builds require HTTPS. Android 17+ may request local-network access when using a LAN backend.
+
+### Architecture
+
+| Area | Technologies |
+| --- | --- |
+| Interface | Kotlin, Jetpack Compose, Material 3, Navigation Compose |
+| State and application logic | MVVM, ViewModel, StateFlow, Coroutines, repository pattern |
+| REST API | Retrofit, OkHttp, Kotlin serialization |
+| Local storage | Room for coursework and notes; Android Keystore-backed session encryption |
+| Background updates | WorkManager and Android notification channels |
+
+Source code is organized into `ui/`, `domain/`, `data/`, and `background/`. Screens observe local data through Flow; repositories refresh it from the API. Room migrations preserve stored data when the schema changes.
+
+### Checks
+
+```bash
+./gradlew assembleDebug testDebugUnitTest lintDebug
+./gradlew connectedDebugAndroidTest
+```
+
+The second command requires a running emulator or connected device.

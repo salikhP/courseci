@@ -10,8 +10,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Grading
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -48,36 +48,36 @@ fun GradesScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     Scaffold(
-        topBar = {
-            TopAppBar(title = { Text("Grades") }, actions = { LogoutAction(onLogout) })
-        },
+        topBar = { TopAppBar(title = { Text("Grades") }, actions = { LogoutAction(onLogout) }) }
     ) { padding ->
         when (val state = uiState) {
             GradesUiState.Loading -> LoadingContent(Modifier.padding(padding))
 
-            is GradesUiState.Ready -> if (state.courses.isEmpty()) {
-                EmptyState(
-                    icon = Icons.AutoMirrored.Outlined.Grading,
-                    title = "No grades yet",
-                    message = "Grades appear here once you are enrolled and your work is reviewed.",
-                    modifier = Modifier.padding(padding),
-                )
-            } else {
-                LazyColumn(
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.padding(padding),
-                ) {
-                    item { SemesterSummary(state) }
-                    items(state.courses, key = { it.course.id }) { overview ->
-                        CourseGradesCard(
-                            overview = overview,
-                            onCourseClick = { onCourseClick(overview.course.id) },
-                            onAssignmentClick = onAssignmentClick,
-                        )
+            is GradesUiState.Ready ->
+                if (state.courses.isEmpty()) {
+                    EmptyState(
+                        icon = Icons.AutoMirrored.Outlined.Grading,
+                        title = "No grades yet",
+                        message =
+                            "Grades appear here once you are enrolled and your work is reviewed.",
+                        modifier = Modifier.padding(padding),
+                    )
+                } else {
+                    LazyColumn(
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.padding(padding),
+                    ) {
+                        item { SemesterSummary(state) }
+                        items(state.courses, key = { it.course.id }) { overview ->
+                            CourseGradesCard(
+                                overview = overview,
+                                onCourseClick = { onCourseClick(overview.course.id) },
+                                onAssignmentClick = onAssignmentClick,
+                            )
+                        }
                     }
                 }
-            }
         }
     }
 }
@@ -85,10 +85,11 @@ fun GradesScreen(
 @Composable
 private fun SemesterSummary(state: GradesUiState.Ready) {
     Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-        ),
+        colors =
+            CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            )
     ) {
         Column(Modifier.fillMaxWidth().padding(20.dp)) {
             Text("Semester average", style = MaterialTheme.typography.labelLarge)
@@ -97,7 +98,7 @@ private fun SemesterSummary(state: GradesUiState.Ready) {
                 style = MaterialTheme.typography.displaySmall,
             )
             Text(
-                "${state.gradedCount} of ${state.totalCount} assignments graded · " +
+                "${state.gradedCount} of ${state.totalCount} assessments graded · " +
                     "${state.earnedScore.formatScore()} / ${state.gradedMaxScore.formatScore()} pts",
                 style = MaterialTheme.typography.bodyMedium,
             )
@@ -113,31 +114,49 @@ private fun CourseGradesCard(
 ) {
     val progress = overview.progress
     val graded = overview.assignments.filter { it.grade != null }
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+    Card(
+        colors =
+            CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+    ) {
         Column {
             Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onCourseClick)
-                    .padding(16.dp),
+                Modifier.fillMaxWidth().clickable(onClick = onCourseClick).padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(overview.course.title, style = MaterialTheme.typography.titleMedium)
                     Text(
-                        progress.averagePercent?.let { "Average ${it.formatPercent()}" } ?: "No grades yet",
+                        progress.averagePercent?.let { "Average ${it.formatPercent()}" }
+                            ?: "No grades yet",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "Open course")
+                Icon(
+                    Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                    contentDescription = "Open course",
+                )
             }
             ScoreProgress(
                 fraction = progress.semesterFraction,
                 startLabel = "Semester progress",
-                endLabel = "${progress.earnedScore.formatScore()} / ${progress.totalMaxScore.formatScore()} pts",
+                endLabel =
+                    "${progress.earnedScore.formatScore()} / ${progress.totalMaxScore.formatScore()} pts",
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
+            overview.manualAssessments.forEach { assessment ->
+                Column(Modifier.padding(16.dp)) {
+                    Text(assessment.title, style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        assessment.grade?.let {
+                            "${it.score.formatScore()} / ${assessment.maxScore.formatScore()} pts"
+                        } ?: "Not graded · ${assessment.maxScore.formatScore()} pts"
+                    )
+                    assessment.grade?.feedback?.let {
+                        Text(it, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
             if (graded.isNotEmpty()) {
                 HorizontalDivider(Modifier.padding(top = 16.dp))
                 graded.forEach { GradeRow(it, onClick = { onAssignmentClick(it.assignment.id) }) }
@@ -157,8 +176,7 @@ private fun CourseGradesCard(
 private fun GradeRow(overview: AssignmentOverview, onClick: () -> Unit) {
     val grade = overview.grade ?: return
     Row(
-        Modifier
-            .fillMaxWidth()
+        Modifier.fillMaxWidth()
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -166,7 +184,12 @@ private fun GradeRow(overview: AssignmentOverview, onClick: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Text(overview.assignment.title, style = MaterialTheme.typography.bodyMedium)
             grade.feedback?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
             }
         }
         Text(

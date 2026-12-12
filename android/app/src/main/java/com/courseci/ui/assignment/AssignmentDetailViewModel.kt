@@ -15,6 +15,8 @@ import com.courseci.domain.canSubmit
 import com.courseci.domain.resolveAssignmentState
 import com.courseci.ui.appViewModelFactory
 import com.courseci.ui.navigation.AssignmentDetailRoute
+import java.time.Clock
+import java.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -28,8 +30,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.Clock
-import java.time.Instant
 
 /** Transient state of the submit form. The URL text itself is hoisted UI state */
 data class SubmitFormState(
@@ -41,6 +41,7 @@ data class SubmitFormState(
 
 sealed interface AssignmentDetailUiState {
     data object Loading : AssignmentDetailUiState
+
     data object NotFound : AssignmentDetailUiState
 
     data class Ready(
@@ -54,7 +55,8 @@ sealed interface AssignmentDetailUiState {
         val form: SubmitFormState,
         val now: Instant,
     ) : AssignmentDetailUiState {
-        val latestAttempt: Submission? get() = attempts.firstOrNull()
+        val latestAttempt: Submission?
+            get() = attempts.firstOrNull()
     }
 }
 
@@ -68,29 +70,46 @@ class AssignmentDetailViewModel(
     private val form = MutableStateFlow(SubmitFormState())
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val coursework = authRepository.currentStudent.filterNotNull().flatMapLatest { student ->
-        val assignment = courseRepository.observeAssignment(assignmentId)
-        val course = assignment.flatMapLatest { it?.let { courseRepository.observeCourse(it.courseId) } ?: flowOf(null) }
-        val attempts = courseRepository.observeSubmissions(student.id).map { all -> all.filter { it.assignmentId == assignmentId }.sortedByDescending { it.attemptNumber } }
-        val grade = courseRepository.observeGrades(student.id).map { all -> all.firstOrNull { it.assignmentId == assignmentId } }
-        combine(assignment, course, attempts, grade, ::Coursework)
-    }
+    private val coursework =
+        authRepository.currentStudent.filterNotNull().flatMapLatest { student ->
+            val assignment = courseRepository.observeAssignment(assignmentId)
+            val course =
+                assignment.flatMapLatest {
+                    it?.let { courseRepository.observeCourse(it.courseId) } ?: flowOf(null)
+                }
+            val attempts =
+                courseRepository.observeSubmissions(student.id).map { all ->
+                    all.filter { it.assignmentId == assignmentId }
+                        .sortedByDescending { it.attemptNumber }
+                }
+            val grade =
+                courseRepository.observeGrades(student.id).map { all ->
+                    all.firstOrNull { it.assignmentId == assignmentId }
+                }
+            combine(assignment, course, attempts, grade, ::Coursework)
+        }
 
-    val uiState: StateFlow<AssignmentDetailUiState> = combine(coursework, form) { data, form ->
-        val assignment = data.assignment ?: return@combine AssignmentDetailUiState.NotFound
-        val now = clock.instant()
-        val latest = data.attempts.firstOrNull()
-        AssignmentDetailUiState.Ready(
-            assignment = assignment,
-            course = data.course,
-            state = resolveAssignmentState(assignment, latest, data.grade, now),
-            attempts = data.attempts,
-            grade = data.grade,
-            canSubmit = canSubmit(assignment, latest, data.grade, now),
-            form = form,
-            now = now,
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AssignmentDetailUiState.Loading)
+    val uiState: StateFlow<AssignmentDetailUiState> =
+        combine(coursework, form) { data, form ->
+                val assignment = data.assignment ?: return@combine AssignmentDetailUiState.NotFound
+                val now = clock.instant()
+                val latest = data.attempts.firstOrNull()
+                AssignmentDetailUiState.Ready(
+                    assignment = assignment,
+                    course = data.course,
+                    state = resolveAssignmentState(assignment, latest, data.grade, now),
+                    attempts = data.attempts,
+                    grade = data.grade,
+                    canSubmit = canSubmit(assignment, latest, data.grade, now),
+                    form = form,
+                    now = now,
+                )
+            }
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(5_000),
+                AssignmentDetailUiState.Loading,
+            )
 
     fun onUrlChanged() {
         if (form.value.urlError != null) form.update { it.copy(urlError = null) }
@@ -109,8 +128,18 @@ class AssignmentDetailViewModel(
         form.update { it.copy(isSubmitting = true, urlError = null) }
         viewModelScope.launch {
             val student = authRepository.currentStudent.filterNotNull().first()
-            courseRepository.submit(student.id, assignmentId, RepositoryUrlValidator.normalize(repositoryUrl))
-            form.update { SubmitFormState(resetKey = it.resetKey + 1) }
+            val result =
+                com.courseci.data.remote.apiResult {
+                    courseRepository.submit(
+                        student.id,
+                        assignmentId,
+                        RepositoryUrlValidator.normalize(repositoryUrl),
+                    )
+                }
+            form.update {
+                if (result.isSuccess) SubmitFormState(resetKey = it.resetKey + 1)
+                else it.copy(isSubmitting = false, urlError = result.exceptionOrNull()?.message)
+            }
         }
     }
 

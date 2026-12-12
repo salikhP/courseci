@@ -29,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -57,7 +58,11 @@ fun AssignmentDetailScreen(
                 title = {
                     val ready = uiState as? AssignmentDetailUiState.Ready
                     Column {
-                        Text(ready?.assignment?.title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            ready?.assignment?.title.orEmpty(),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                         ready?.course?.let {
                             Text(
                                 it.title,
@@ -75,24 +80,26 @@ fun AssignmentDetailScreen(
                     }
                 },
             )
-        },
+        }
     ) { padding ->
         when (val state = uiState) {
             AssignmentDetailUiState.Loading -> LoadingContent(Modifier.padding(padding))
 
-            AssignmentDetailUiState.NotFound -> EmptyState(
-                icon = Icons.Outlined.SearchOff,
-                title = "Assignment not found",
-                message = "It may have been removed by the teacher.",
-                modifier = Modifier.padding(padding),
-            )
+            AssignmentDetailUiState.NotFound ->
+                EmptyState(
+                    icon = Icons.Outlined.SearchOff,
+                    title = "Assignment not found",
+                    message = "It may have been removed by the teacher.",
+                    modifier = Modifier.padding(padding),
+                )
 
-            is AssignmentDetailUiState.Ready -> AssignmentDetailContent(
-                state = state,
-                onUrlChanged = viewModel::onUrlChanged,
-                onSubmit = viewModel::submit,
-                modifier = Modifier.padding(padding),
-            )
+            is AssignmentDetailUiState.Ready ->
+                AssignmentDetailContent(
+                    state = state,
+                    onUrlChanged = viewModel::onUrlChanged,
+                    onSubmit = viewModel::submit,
+                    modifier = Modifier.padding(padding),
+                )
         }
     }
 }
@@ -108,7 +115,7 @@ private fun AssignmentDetailContent(
     var url by rememberSaveable(state.form.resetKey) { mutableStateOf("") }
 
     LazyColumn(
-        modifier = modifier,
+        modifier = modifier.testTag("assignment-content"),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -118,7 +125,10 @@ private fun AssignmentDetailContent(
             if (state.canSubmit) {
                 SubmitRepositoryForm(
                     url = url,
-                    onUrlChange = { url = it; onUrlChanged() },
+                    onUrlChange = {
+                        url = it
+                        onUrlChanged()
+                    },
                     error = state.form.urlError,
                     isSubmitting = state.form.isSubmitting,
                     isResubmission = state.attempts.isNotEmpty(),
@@ -162,7 +172,11 @@ private fun AssignmentHeader(state: AssignmentDetailUiState.Ready) {
 @Composable
 private fun InfoColumn(label: String, value: String) {
     Column {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Text(value, style = MaterialTheme.typography.titleSmall)
     }
 }
@@ -171,29 +185,45 @@ private fun InfoColumn(label: String, value: String) {
 private fun GradeCard(grade: Grade, maxScore: Double) {
     val colors = CourseCiTheme.statusColors
     Card(
-        colors = CardDefaults.cardColors(
-            containerColor = colors.successContainer,
-            contentColor = colors.onSuccessContainer,
-        ),
+        colors =
+            CardDefaults.cardColors(
+                containerColor = colors.successContainer,
+                contentColor = colors.onSuccessContainer,
+            )
     ) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(
+            Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             Text("Final grade", style = MaterialTheme.typography.labelLarge)
-            Text("${grade.score.formatScore()} / ${maxScore.formatScore()}", style = MaterialTheme.typography.headlineMedium)
+            Text(
+                "${grade.score.formatScore()} / ${maxScore.formatScore()}",
+                style = MaterialTheme.typography.headlineMedium,
+            )
             grade.feedback?.let { Text("“$it”", style = MaterialTheme.typography.bodyMedium) }
-            Text("Graded ${grade.gradedAt.formatDateTime()}", style = MaterialTheme.typography.bodySmall)
+            Text(
+                "Graded ${grade.gradedAt.formatDateTime()}",
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
     }
 }
 
 @Composable
 private fun SubmissionLockedNote(state: AssignmentState) {
-    val message = when (state) {
-        AssignmentState.UPCOMING -> "Submissions open once the assignment starts."
-        AssignmentState.GRADING -> "Your latest attempt is being graded. You can resubmit when it finishes."
-        AssignmentState.GRADED -> "This assignment has been graded. Submissions are closed."
-        else -> "The deadline has passed. Submissions are closed."
-    }
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+    val message =
+        when (state) {
+            AssignmentState.UPCOMING -> "Submissions open once the assignment starts."
+            AssignmentState.GRADING ->
+                "Your latest attempt is being graded. You can resubmit when it finishes."
+            AssignmentState.GRADED ->
+                "Check the submission schedule or wait for your current checks to finish."
+            else -> "The deadline has passed. Submissions are closed."
+        }
+    Card(
+        colors =
+            CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+    ) {
         Row(
             Modifier.fillMaxWidth().padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -207,5 +237,10 @@ private fun SubmissionLockedNote(state: AssignmentState) {
 
 @Composable
 private fun SectionTitle(text: String) {
-    Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = 8.dp),
+    )
 }

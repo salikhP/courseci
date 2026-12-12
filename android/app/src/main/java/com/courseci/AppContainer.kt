@@ -1,29 +1,46 @@
 package com.courseci
 
-import com.courseci.data.fake.FakeAuthRepository
-import com.courseci.data.fake.FakeCourseRepository
-import com.courseci.data.fake.FakeTimings
-import com.courseci.data.fake.seedDatabase
-import com.courseci.data.repository.AuthRepository
-import com.courseci.data.repository.CourseRepository
+import android.content.Context
+import androidx.room.Room
+import com.courseci.background.StudentBackground
+import com.courseci.background.StudentNotifications
+import com.courseci.data.local.CourseCiDatabase
+import com.courseci.data.local.SessionStore
+import com.courseci.data.repository.NetworkAuthRepository
+import com.courseci.data.repository.NetworkCourseRepository
 import com.courseci.domain.CourseworkInteractor
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableStateFlow
 import java.time.Clock
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
 
-/**
- * Manual dependency container living as long as the process. Swapping the
- * fake repositories for network-backed ones only touches this class
- */
-class AppContainer(
-    val clock: Clock = Clock.systemDefaultZone(),
-    timings: FakeTimings = FakeTimings(),
-) {
-    private val applicationScope = CoroutineScope(SupervisorJob())
-    private val database = MutableStateFlow(seedDatabase(clock))
-
-    val authRepository: AuthRepository = FakeAuthRepository(database, timings)
-    val courseRepository: CourseRepository = FakeCourseRepository(database, applicationScope, clock, timings)
+class AppContainer(context: Context) {
+    val clock: Clock = Clock.systemDefaultZone()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    val sessionStore = SessionStore(context)
+    val database =
+        Room.databaseBuilder(context, CourseCiDatabase::class.java, "courseci.db")
+            .addMigrations(CourseCiDatabase.MIGRATION_1_2)
+            .build()
+    private val api = com.courseci.data.remote.createApi(sessionStore)
+    val background = StudentBackground(context)
+    private val notifications = StudentNotifications(context)
+    val authRepository = NetworkAuthRepository(api, sessionStore, scope, background::cancel)
+    val courseRepository =
+        NetworkCourseRepository(context, api, sessionStore, database, notifications::show) {
+            sessionStore.session.value?.user?.id?.let(background::watch)
+        }
+    val notesRepository =
+        com.courseci.data.repository.NotesRepository(database.coursework(), authRepository)
     val courseworkInteractor = CourseworkInteractor(courseRepository, clock)
+
+    init {
+        scope.launch {
+            sessionStore.session
+                .map { it?.user?.id }
+                .distinctUntilChanged()
+                .collect { owner ->
+                    if (owner == null) background.cancel() else background.schedule(owner)
+                }
+        }
+    }
 }

@@ -33,8 +33,6 @@ Submitted projects need a `go.mod` at the repository root. Dependencies must be 
 
 ## Inside the application
 
-Screenshots show local demonstration data.
-
 ### Repository submissions
 
 Assignment instructions, submission controls, check requirements, and attempt history share one view.
@@ -55,7 +53,7 @@ Teachers review assignment scores and manual assessments together, with course p
 | API | Laravel 13, PHP 8.5, Sanctum | [`backend/`](backend/) |
 | Persistence and queues | PostgreSQL; database-backed jobs, sessions, and cache | [`docker-compose.yaml`](docker-compose.yaml) |
 | Go checks | Docker runner controlled by a separate worker | [`docker/grading/`](docker/grading/) |
-| Android application | Native Android client | [`android/`](android/) |
+| Android application | Kotlin, Jetpack Compose, Room, Retrofit, WorkManager | [`android/`](android/) |
 | Production deployment | Kubernetes, Kustomize, Flux, NGINX, Docker Compose | [`deploy/`](deploy/) |
 | API examples | Postman collections and local environments | [`postman/`](postman/) |
 
@@ -104,6 +102,10 @@ The [deployment guide](deploy/README.md) covers image releases, Kubernetes stora
 
 ## Android
 
-The Android client lives in [`android/`](android/). Its features, screenshots, and setup instructions are documented in the [Android README](android/README.md).
+The native Android app gives students access to courses, repository submissions, check results, grades, and feedback. Guests and students can keep study notes offline, and previously loaded coursework remains available without a connection.
 
-<!-- Add the Android product overview and screenshots here when ready. -->
+The app connects to the deployed API by default. Open `android/` in Android Studio and run it on an emulator or device. See the [Android guide](android/README.md) for setup and configuration.
+
+| Courses | Check results | Grades |
+| --- | --- | --- |
+| ![Android courses](android/docs/screenshots/02-courses.png) | ![Android check results](android/docs/screenshots/05-feedback.png) | ![Android grades](android/docs/screenshots/06-grades.png) |
